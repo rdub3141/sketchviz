@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Sketchbook Atlas — Interactive 3D Plates</title>
+    <!-- Tailwind CSS for responsive layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- EB Garamond for classic 19th-century science book typography -->
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --paper: #fcfaf2;
+            --paper-dark: #f2ede0;
+            --ink: #2b2927;
+            --ink-soft: rgba(43, 41, 39, 0.72);
+        }
+
+        body {
+            background-color: var(--paper);
+            color: var(--ink);
+            font-family: 'EB Garamond', Georgia, serif;
+            margin: 0;
+            /* Lighter cream paper grain and faint sketchbook fibers */
+            background-image:
+                radial-gradient(rgba(160, 150, 125, 0.14) 0.6px, transparent 0.6px),
+                radial-gradient(rgba(120, 112, 95, 0.08) 0.5px, transparent 0.5px),
+                linear-gradient(to bottom right, rgba(255, 254, 248, 0.5), rgba(235, 230, 212, 0.22));
+            background-size: 18px 18px, 31px 31px, 100% 100%;
+            background-position: 0 0, 9px 13px, 0 0;
+            min-height: 100vh;
+        }
+
+        .small-caps {
+            font-variant: small-caps;
+            letter-spacing: 0.08em;
+        }
+
+        /* Hand-drawn card frame matching the sketchbook aesthetic */
+        .plate-card {
+            background: rgba(248, 245, 230, 0.88);
+            border: 2px solid var(--ink);
+            border-radius: 12px 16px 11px 15px / 15px 11px 16px 12px;
+            box-shadow: 5px 5px 0px rgba(43, 41, 39, 0.14);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+            cursor: pointer;
+        }
+
+        .plate-card:hover {
+            transform: translate(-3px, -3px);
+            box-shadow: 8px 8px 0px rgba(43, 41, 39, 0.22);
+            background: rgba(252, 249, 236, 0.96);
+        }
+
+        .sketch-btn {
+            background: var(--paper);
+            border: 2px solid var(--ink);
+            border-radius: 8px 10px 7px 9px / 9px 7px 10px 8px;
+            transition: all 0.15s ease;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .sketch-btn:hover {
+            background: var(--paper-dark);
+            transform: translate(-1px, -1px);
+            box-shadow: 2px 2px 0px var(--ink);
+        }
+
+        .plate-frame {
+            border: 1.5px solid rgba(43, 41, 39, 0.45);
+            background-color: #f4f0de;
+            border-radius: 6px 8px 5px 7px / 7px 5px 8px 6px;
+        }
+
+        /* Thin ornamental divider rule */
+        .book-rule {
+            border: 0;
+            height: 1px;
+            background: linear-gradient(to right, transparent, rgba(43, 41, 39, 0.55), transparent);
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="w-full max-w-6xl mx-auto px-6 pt-8 pb-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="text-center sm:text-left">
+            <a href="#gallery" class="text-2xl md:text-3xl small-caps font-normal text-[#2b2927] hover:opacity-75 transition-opacity">
+                A Sketchbook Atlas
+            </a>
+            <p class="text-sm italic opacity-75">Interactive 3D plates in graphite &amp; ink</p>
+        </div>
+        <nav class="flex items-center gap-3 text-sm md:text-base flex-wrap justify-center">
+            <a href="#gallery" class="sketch-btn px-4 py-1.5">Gallery</a>
+            <a href="#about" class="sketch-btn px-4 py-1.5">About</a>
+        </nav>
+    </header>
+
+    <hr class="book-rule w-full max-w-6xl mx-auto my-2">
+
+    <!-- Hero / Front Page Introduction -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-6 py-8 md:py-12">
+        <section class="max-w-2xl mx-auto text-center mb-12 md:mb-16">
+            <h1 class="text-4xl md:text-5xl small-caps font-normal tracking-[0.09em] mb-4">
+                A Sketchbook Atlas
+            </h1>
+            <p class="text-lg md:text-xl italic leading-relaxed opacity-85">
+                Hand-hatched surfaces and extruded cartographic figures rendered in real-time WebGL.
+            </p>
+        </section>
+
+        <!-- Gallery Grid (Add new plates directly in GitHub via the `plates` array in the script below) -->
+        <section id="gallery" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 mb-16"></section>
+
+        <!-- About / Colophon Section -->
+        <section id="about" class="max-w-2xl mx-auto text-center py-8 border-t border-[#2b2927]/25">
+            <h2 class="text-2xl small-caps mb-3">Colophon</h2>
+            <p class="text-base italic opacity-80 leading-relaxed">
+                Each plate is a self-contained HTML sketchbook built with Three.js, procedural graphite cross-hatching, and classic EB Garamond typography. Drag to turn any model freely, scroll to approach, and hover over mapped regions to inspect their figures.
+            </p>
+        </section>
+    </main>
+
+    <footer class="w-full max-w-6xl mx-auto px-6 py-6 text-center text-xs italic opacity-65">
+        A Sketchbook Atlas • Hosted via GitHub Pages
+    </footer>
+
+    <!-- Modal: Full-Screen Interactive Plate Viewer -->
+    <div id="plate-modal" class="fixed inset-0 z-50 hidden bg-[#2b2927]/75 backdrop-blur-sm p-3 md:p-6 flex flex-col">
+        <div class="flex items-center justify-between bg-[#fcfaf2] border-2 border-[#2b2927] rounded-t-xl px-4 py-2.5">
+            <div>
+                <h3 id="modal-title" class="text-lg md:text-xl small-caps leading-tight">Plate</h3>
+                <p id="modal-sub" class="text-xs italic opacity-70">file.html</p>
+            </div>
+            <button type="button" onclick="closePlate()" class="sketch-btn px-3 py-1 text-sm">Close ×</button>
+        </div>
+        <iframe id="plate-iframe" src="about:blank" class="flex-1 w-full bg-[#f8f5e6] border-2 border-t-0 border-[#2b2927] rounded-b-xl"></iframe>
+    </div>
+
+    <script>
+        // Add your plates here in GitHub whenever you upload a new .html file.
+        // Example:
+        // {
+        //     plate: 'Plate I',
+        //     tag: 'Cartography • 2025',
+        //     title: 'United States by County',
+        //     desc: 'Extruded U.S. county prisms showing illustrative 2025 violent crime estimates.',
+        //     src: 'us_crime_sketch.html'
+        // }
+        const plates = [];
+
+        const galleryEl = document.getElementById('gallery');
+
+        function renderGallery() {
+            galleryEl.innerHTML = '';
+
+            if (plates.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'col-span-full text-center py-14 border-2 border-dashed border-[#2b2927]/30 rounded-xl';
+                empty.innerHTML = `
+                    <p class="text-xl small-caps opacity-75 mb-1">No Plates Published Yet</p>
+                    <p class="text-sm italic opacity-60">Add entries to the <code>plates</code> list in <code>index.html</code> on GitHub.</p>
+                `;
+                galleryEl.appendChild(empty);
+                return;
+            }
+
+            plates.forEach((p, idx) => {
+                const card = document.createElement('article');
+                card.className = 'plate-card p-5 flex flex-col justify-between';
+                card.onclick = () => openPlate(idx);
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-baseline justify-between mb-3">
+                            <span class="text-xs italic opacity-70">${p.plate || `Plate ${idx + 1}`}</span>
+                            <span class="text-xs small-caps opacity-70">${p.tag || ''}</span>
+                        </div>
+                        <div class="plate-frame h-48 mb-4 flex items-center justify-center p-4 overflow-hidden">
+                            ${p.svg || `
+                                <svg viewBox="0 0 260 150" class="w-full h-full" fill="none" stroke="#2b2927" stroke-width="1.2">
+                                    <path d="M15 35 H245 M15 75 H245 M15 115 H245 M65 15 V135 M130 15 V135 M195 15 V135" stroke-opacity="0.14" stroke-width="0.8"/>
+                                    <rect x="68" y="34" width="124" height="82" rx="4" fill="#ebe5ce" fill-opacity="0.65" stroke-dasharray="4 3"/>
+                                    <path d="M84 96 L112 62 L140 84 L176 48" stroke-width="1.6"/>
+                                    <circle cx="112" cy="62" r="3" fill="#2b2927"/>
+                                    <circle cx="176" cy="48" r="3" fill="#2b2927"/>
+                                </svg>
+                            `}
+                        </div>
+                        <h2 class="text-2xl small-caps mb-1">${p.title}</h2>
+                        <p class="text-sm italic opacity-85 leading-snug mb-4">${p.desc || ''}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-3 border-t border-[#2b2927]/20 text-sm">
+                        <span class="opacity-70 italic truncate max-w-[180px]">${p.src}</span>
+                        <span class="font-semibold small-caps">Inspect →</span>
+                    </div>
+                `;
+                galleryEl.appendChild(card);
+            });
+        }
+
+        function openPlate(index) {
+            const p = plates[index];
+            if (!p) return;
+            document.getElementById('modal-title').textContent = `${p.plate ? p.plate + ' — ' : ''}${p.title}`;
+            document.getElementById('modal-sub').textContent = p.src;
+            document.getElementById('plate-iframe').src = p.src;
+            document.getElementById('plate-modal').classList.remove('hidden');
+        }
+
+        function closePlate() {
+            document.getElementById('plate-iframe').src = 'about:blank';
+            document.getElementById('plate-modal').classList.add('hidden');
+        }
+
+        // Close modal on Escape key
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closePlate();
+            }
+        });
+
+        renderGallery();
+    </script>
+</body>
+</html>
