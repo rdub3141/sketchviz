@@ -8,7 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- EB Garamond for classic 19th-century science book typography -->
     <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-    <style>
+    <style>a
         :root {
             --paper: #fcfaf2;
             --paper-dark: #f2ede0;
@@ -68,9 +68,22 @@
         }
 
         .plate-frame {
+            position: relative;
             border: 1.5px solid rgba(43, 41, 39, 0.45);
             background-color: #f4f0de;
             border-radius: 6px 8px 5px 7px / 7px 5px 8px 6px;
+            overflow: hidden;
+        }
+
+        /* Scaled-down live WebGL preview inside each gallery card */
+        .live-thumb {
+            width: 300%;
+            height: 300%;
+            border: 0;
+            transform: scale(0.3333);
+            transform-origin: top left;
+            pointer-events: none;
+            display: block;
         }
 
         /* Thin ornamental divider rule */
@@ -140,14 +153,8 @@
 
     <script>
         // Add your plates here in GitHub whenever you upload a new .html file.
-        // Example:
-        // {
-        //     plate: 'Plate I',
-        //     tag: 'Cartography • 2025',
-        //     title: 'United States by County',
-        //     desc: 'Extruded U.S. county prisms showing illustrative 2025 violent crime estimates.',
-        //     src: 'us_crime_sketch.html'
-        // }
+        // By default, each card renders a live scaled-down preview of its HTML file!
+        // Optional: Add `img: 'my_screenshot.png'` if you prefer a fast static screenshot instead.
         const plates = [
             {
                 plate: 'Plate I',
@@ -156,8 +163,8 @@
                 desc: 'Extruded U.S. county prisms showing illustrative 2025 violent crime estimates with localized hover relief.',
                 src: 'us_violent_crime_sketch_2025.html',
                 img: 'usa_crime_2025.png'
-            }, ];
-            
+            }
+        ];
 
         const galleryEl = document.getElementById('gallery');
 
@@ -179,22 +186,24 @@
                 const card = document.createElement('article');
                 card.className = 'plate-card p-5 flex flex-col justify-between';
                 card.onclick = () => openPlate(idx);
+
+                let previewContent;
+                if (p.img) {
+                    previewContent = `<img src="${p.img}" alt="${p.title}" class="w-full h-full object-cover">`;
+                } else if (p.svg) {
+                    previewContent = `<div class="w-full h-full p-4 flex items-center justify-center">${p.svg}</div>`;
+                } else {
+                    previewContent = `<iframe src="${p.src}" loading="lazy" tabindex="-1" aria-hidden="true" class="live-thumb"></iframe>`;
+                }
+
                 card.innerHTML = `
                     <div>
                         <div class="flex items-baseline justify-between mb-3">
                             <span class="text-xs italic opacity-70">${p.plate || `Plate ${idx + 1}`}</span>
                             <span class="text-xs small-caps opacity-70">${p.tag || ''}</span>
                         </div>
-                        <div class="plate-frame h-48 mb-4 flex items-center justify-center p-4 overflow-hidden">
-                            ${p.svg || `
-                                <svg viewBox="0 0 260 150" class="w-full h-full" fill="none" stroke="#2b2927" stroke-width="1.2">
-                                    <path d="M15 35 H245 M15 75 H245 M15 115 H245 M65 15 V135 M130 15 V135 M195 15 V135" stroke-opacity="0.14" stroke-width="0.8"/>
-                                    <rect x="68" y="34" width="124" height="82" rx="4" fill="#ebe5ce" fill-opacity="0.65" stroke-dasharray="4 3"/>
-                                    <path d="M84 96 L112 62 L140 84 L176 48" stroke-width="1.6"/>
-                                    <circle cx="112" cy="62" r="3" fill="#2b2927"/>
-                                    <circle cx="176" cy="48" r="3" fill="#2b2927"/>
-                                </svg>
-                            `}
+                        <div class="plate-frame h-48 mb-4">
+                            ${previewContent}
                         </div>
                         <h2 class="text-2xl small-caps mb-1">${p.title}</h2>
                         <p class="text-sm italic opacity-85 leading-snug mb-4">${p.desc || ''}</p>
