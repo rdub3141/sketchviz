@@ -199,7 +199,7 @@
     <div id="controls-panel" class="absolute bottom-4 left-1/2 -translate-x-1/2 w-[92%] max-w-2xl z-10 sketch-panel p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div class="flex items-center gap-3 w-full sm:w-2/5">
             <label for="lift-slider" class="text-sm font-bold whitespace-nowrap">Lift Scale:</label>
-            <input type="range" id="lift-slider" min="0" max="2.5" step="0.05" value="1.15">
+            <input type="range" id="lift-slider" min="0" max="2.5" step="0.05" value="0">
         </div>
         <div class="flex items-center gap-2 w-full sm:w-auto justify-center flex-wrap">
             <button id="btn-play" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Play 10s</button>
@@ -222,7 +222,7 @@
         let currentRotation = { x: 0.62, y: -0.22 };
         let targetZoom = 17.5;
         let currentZoom = 17.5;
-        let liftScale = 1.15;
+        let liftScale = 0;
 
         // 10-second play view animation state
         let isPlaying = false;
