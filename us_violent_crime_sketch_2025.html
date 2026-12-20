@@ -739,6 +739,10 @@
             document.getElementById('lift-slider').addEventListener('input', (e) => {
                 isPlaying = false;
                 document.getElementById('btn-play').textContent = 'Play 15s';
+                if (selectedGroups.size > 0) {
+                    selectedGroups.clear();
+                    document.getElementById('county-search').value = '';
+                }
                 liftScale = parseFloat(e.target.value);
                 updateLift();
             });
@@ -1111,6 +1115,10 @@
             mapGroup.rotation.x = currentRotation.x;
             mapGroup.rotation.y = currentRotation.y;
             camera.position.z = currentZoom;
+
+            // Shift the map down in IG 9:16 mode so tall bars never overlap the title
+            const targetOffsetY = document.body.classList.contains('ig-mode') ? -1.4 : 0.0;
+            mapGroup.position.y += (targetOffsetY - mapGroup.position.y) * 0.1;
 
             renderer.render(scene, camera);
         }
