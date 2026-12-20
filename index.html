@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Graphite Graphs</title>
+    <title>A Visualization Sketchbook</title>
     <!-- Tailwind CSS for responsive layout -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- EB Garamond for classic 19th-century science book typography -->
     <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-    <style>a
+    <style>
         :root {
             --paper: #fcfaf2;
             --paper-dark: #f2ede0;
@@ -102,7 +102,7 @@
             <a href="#gallery" class="text-2xl md:text-3xl small-caps font-normal text-[#2b2927] hover:opacity-75 transition-opacity">
                 A Sketchbook Atlas
             </a>
-            <p class="text-sm italic opacity-75">Interactive 3D visualizations in graphite &amp; ink</p>
+            <p class="text-sm italic opacity-75">Interactive 3D plates in graphite &amp; ink</p>
         </div>
         <nav class="flex items-center gap-3 text-sm md:text-base flex-wrap justify-center">
             <a href="#gallery" class="sketch-btn px-4 py-1.5">Gallery</a>
@@ -112,15 +112,25 @@
 
     <hr class="book-rule w-full max-w-6xl mx-auto my-2">
 
-    <!-- Hero / Front Page Introduction -->
     <main class="flex-1 w-full max-w-6xl mx-auto px-6 py-8 md:py-12">
-        <section class="max-w-2xl mx-auto text-center mb-12 md:mb-16">
+        <!-- Hero / Front Page Introduction -->
+        <section class="max-w-2xl mx-auto text-center mb-10 md:mb-12">
             <h1 class="text-4xl md:text-5xl small-caps font-normal tracking-[0.09em] mb-4">
-                Graphite Graphs
+                A Sketchbook Atlas
             </h1>
             <p class="text-lg md:text-xl italic leading-relaxed opacity-85">
-               Welcome to a series of Data Visualizations made to look like elegant hand-drawn pieces of art.
+                Hand-hatched surfaces and extruded cartographic figures rendered in real-time WebGL.
             </p>
+        </section>
+
+        <!-- Featured Most Recent Plate (Larger, Centered, Above Others) -->
+        <section id="featured-section" class="max-w-4xl mx-auto mb-10 hidden"></section>
+
+        <!-- Search Feature (Below Featured Plate) -->
+        <section class="max-w-md mx-auto mb-10 flex items-center gap-2">
+            <input id="gallery-search" type="text" placeholder="Search plates by title, tag, or description..."
+                class="w-full px-4 py-2 bg-[#fcfaf2] border-2 border-[#2b2927] rounded-lg italic text-base focus:outline-none shadow-[3px_3px_0px_rgba(43,41,39,0.12)]">
+            <button id="btn-clear-gallery-search" type="button" class="sketch-btn px-3 py-2 text-sm" title="Clear search">×</button>
         </section>
 
         <!-- Gallery Grid (Add new plates directly in GitHub via the `plates` array in the script below) -->
@@ -128,12 +138,15 @@
 
         <!-- About / Colophon Section -->
         <section id="about" class="max-w-2xl mx-auto text-center py-8 border-t border-[#2b2927]/25">
-            
+            <h2 class="text-2xl small-caps mb-3">Colophon</h2>
+            <p class="text-base italic opacity-80 leading-relaxed">
+                Each plate is a self-contained HTML sketchbook built with Three.js, procedural graphite cross-hatching, and classic EB Garamond typography. Drag to turn any model freely, scroll to approach, and hover over mapped regions to inspect their figures.
+            </p>
         </section>
     </main>
 
     <footer class="w-full max-w-6xl mx-auto px-6 py-6 text-center text-xs italic opacity-65">
-        Graphite Graphs • Hosted via GitHub Pages
+        A Sketchbook Atlas • Hosted via GitHub Pages
     </footer>
 
     <!-- Modal: Full-Screen Interactive Plate Viewer -->
@@ -160,34 +173,71 @@
                 desc: 'Extruded U.S. county prisms showing illustrative 2025 violent crime estimates with localized hover relief.',
                 src: 'us_violent_crime_sketch_2025.html',
                 img: 'usa_crime_2025.png'
-            },
-            {
-                plate: 'Plate I',
-                tag: 'Cartography • 2025',
-                title: 'United States Violent Crime per Square Mile',
-                desc: 'Extruded U.S. county prisms showing illustrative 2025 violent crime estimates with localized hover relief.',
-                src: 'us_violent_crime_sketch_2025_square_mile.html',
-                img: 'crimesquaremile2025.png'
             }
         ];
 
         const galleryEl = document.getElementById('gallery');
+        const featuredEl = document.getElementById('featured-section');
+        const searchInput = document.getElementById('gallery-search');
+        const clearSearchBtn = document.getElementById('btn-clear-gallery-search');
 
-        function renderGallery() {
+        function renderGallery(query = '') {
+            const q = query.trim().toLowerCase();
             galleryEl.innerHTML = '';
+            featuredEl.innerHTML = '';
 
-            if (plates.length === 0) {
+            // Filter plates by title, tag, description, or filename
+            const filtered = plates
+                .map((p, idx) => ({ p, idx }))
+                .filter(({ p }) => {
+                    if (!q) return true;
+                    return `${p.title} ${p.tag || ''} ${p.desc || ''} ${p.plate || ''} ${p.src || ''}`
+                        .toLowerCase()
+                        .includes(q);
+                });
+
+            if (filtered.length === 0) {
+                featuredEl.classList.add('hidden');
                 const empty = document.createElement('div');
                 empty.className = 'col-span-full text-center py-14 border-2 border-dashed border-[#2b2927]/30 rounded-xl';
                 empty.innerHTML = `
-                    <p class="text-xl small-caps opacity-75 mb-1">No Plates Published Yet</p>
-                    <p class="text-sm italic opacity-60">Add entries to the <code>plates</code> list in <code>index.html</code> on GitHub.</p>
+                    <p class="text-xl small-caps opacity-75 mb-1">${q ? 'No Matching Plates' : 'No Plates Published Yet'}</p>
+                    <p class="text-sm italic opacity-60">${q ? 'Try a different search term.' : 'Add entries to the <code>plates</code> list in <code>index.html</code> on GitHub.'}</p>
                 `;
                 galleryEl.appendChild(empty);
                 return;
             }
 
-            plates.forEach((p, idx) => {
+            // Most recent post (last item in the plates array) is featured above the others
+            const mostRecent = filtered[filtered.length - 1];
+            const remaining = filtered.slice().reverse();
+
+            // Build larger, centered Featured card with live looping Play 15s preview
+            const fp = mostRecent.p;
+            const sep = fp.src.includes('?') ? '&' : '?';
+            const featuredSrc = `${fp.src}${sep}autoplay=1`;
+            featuredEl.classList.remove('hidden');
+            featuredEl.innerHTML = `
+                <article class="plate-card p-6 md:p-7 flex flex-col cursor-pointer" onclick="openPlate(${mostRecent.idx})">
+                    <div class="flex items-baseline justify-between mb-3">
+                        <span class="text-xs italic opacity-75">Most Recent • ${fp.plate || `Plate ${mostRecent.idx + 1}`}</span>
+                        <span class="text-xs small-caps opacity-75">${fp.tag || ''}</span>
+                    </div>
+                    <div class="plate-frame h-72 sm:h-80 md:h-[26rem] mb-5">
+                        <iframe src="${featuredSrc}" loading="lazy" tabindex="-1" aria-hidden="true" class="w-full h-full border-0 pointer-events-none"></iframe>
+                    </div>
+                    <div class="text-center max-w-2xl mx-auto">
+                        <h2 class="text-3xl md:text-4xl small-caps mb-2">${fp.title}</h2>
+                        <p class="text-base italic opacity-85 leading-snug mb-4">${fp.desc || ''}</p>
+                        <div class="flex items-center justify-center gap-4 pt-3 border-t border-[#2b2927]/20 text-sm">
+                            <span class="opacity-70 italic truncate max-w-[220px]">${fp.src}</span>
+                            <span class="font-semibold small-caps">Inspect →</span>
+                        </div>
+                    </div>
+                </article>
+            `;
+
+            remaining.forEach(({ p, idx }) => {
                 const card = document.createElement('article');
                 card.className = 'plate-card p-5 flex flex-col justify-between';
                 card.onclick = () => openPlate(idx);
@@ -221,6 +271,13 @@
                 galleryEl.appendChild(card);
             });
         }
+
+        searchInput.addEventListener('input', (e) => renderGallery(e.target.value));
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            renderGallery('');
+            searchInput.focus();
+        });
 
         function openPlate(index) {
             const p = plates[index];
