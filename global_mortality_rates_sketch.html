@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Global Mortality Rates by Country</title>
+    <title>Global Under-5 Child Mortality Rates</title>
     <!-- Tailwind CSS for responsive UI -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js for 3D Rendering -->
@@ -54,6 +54,15 @@
             background: #ebe5ce;
             transform: translate(-1px, -1px);
             box-shadow: 2px 2px 0px #2b2927;
+        }
+
+        .sketch-btn.active-continent {
+            background: #2b2927;
+            color: #f8f5e6;
+        }
+
+        .sketch-btn.inactive-continent {
+            opacity: 0.45;
         }
 
         input[type=range] {
@@ -153,15 +162,15 @@
 
     <!-- Header Overlay -->
     <div id="header-overlay" class="absolute top-4 left-1/2 -translate-x-1/2 md:top-6 z-10 pointer-events-none text-center w-[92%] max-w-2xl">
-        <h1 class="text-2xl md:text-4xl font-normal tracking-[0.08em] text-[#2b2927]" style="font-variant: small-caps;">Global Mortality Rates by Country</h1>
-        <p class="text-sm md:text-base italic opacity-85 leading-snug mt-1">Crude death rate per 1,000 population • Drag to rotate • Hover nations</p>
+        <h1 class="text-2xl md:text-4xl font-normal tracking-[0.08em] text-[#2b2927]" style="font-variant: small-caps;">Under-5 Child Mortality by Country</h1>
+        <p class="text-sm md:text-base italic opacity-85 leading-snug mt-1">Deaths under age 5 per 1,000 live births • Drag to rotate • Hover nations</p>
     </div>
 
     <!-- Floating Hover Tooltip -->
     <div id="tooltip" class="sketch-panel px-3 py-2 text-sm shadow-md">
         <div id="tt-name" class="font-bold text-base leading-tight">Country</div>
-        <div id="tt-rate" class="text-sm font-bold mt-1">0.0 deaths / 1,000</div>
-        <div id="tt-note" class="text-xs italic opacity-80 mt-0.5">Estimated crude mortality rate</div>
+        <div id="tt-rate" class="text-sm font-bold mt-1">0.0 deaths / 1,000 live births</div>
+        <div id="tt-note" class="text-xs italic opacity-80 mt-0.5">Under-5 mortality rate</div>
     </div>
 
     <!-- Main 3D Canvas Container -->
@@ -169,25 +178,43 @@
 
     <!-- Data Source Attribution -->
     <div id="source-note" class="absolute bottom-3 left-4 z-10 pointer-events-none text-[11px] italic opacity-70 text-[#2b2927] max-w-[270px] leading-snug hidden sm:block">
-        Source: World boundaries via <span class="not-italic">world-atlas</span> (1:110m TopoJSON). Rates are illustrative crude death rates (deaths per 1,000 residents) inspired by UN / World Bank estimates.
+        Source: World boundaries via <span class="not-italic">world-atlas</span> (1:110m TopoJSON). Rates are illustrative under-5 child mortality rates (deaths per 1,000 live births) inspired by UN IGME / World Bank estimates.
     </div>
 
     <!-- Controls Panel -->
-    <div id="controls-panel" class="absolute bottom-4 left-1/2 -translate-x-1/2 w-[92%] max-w-3xl z-10 sketch-panel p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div class="flex items-center gap-2 w-full sm:w-52">
-            <input type="text" id="country-search" list="country-list" placeholder="Search country..." autocomplete="off"
-                class="w-full px-2.5 py-1 text-sm bg-[#fcfaf2] border-2 border-[#2b2927] rounded-md italic focus:outline-none">
-            <datalist id="country-list"></datalist>
-            <button id="btn-clear-search" class="sketch-btn px-2 py-1 text-xs" title="Clear country">×</button>
+    <div id="controls-panel" class="absolute bottom-4 left-1/2 -translate-x-1/2 w-[92%] max-w-3xl z-10 sketch-panel p-4 flex flex-col gap-3">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-2 w-full sm:w-52">
+                <input type="text" id="country-search" list="country-list" placeholder="Search country..." autocomplete="off"
+                    class="w-full px-2.5 py-1 text-sm bg-[#fcfaf2] border-2 border-[#2b2927] rounded-md italic focus:outline-none">
+                <datalist id="country-list"></datalist>
+                <button id="btn-clear-search" class="sketch-btn px-2 py-1 text-xs" title="Clear country">×</button>
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto justify-center flex-wrap">
+                <button id="btn-show-all" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Show All</button>
+                <button id="btn-play" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Play 15s</button>
+                <button id="btn-ig" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">IG 9:16</button>
+                <button id="btn-reset" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Reset View</button>
+            </div>
+            <div class="text-[11px] italic opacity-75 text-center sm:text-right w-full sm:w-auto">
+                *Deaths under age 5 per 1,000 live births
+            </div>
         </div>
-        <div class="flex items-center gap-2 w-full sm:w-auto justify-center flex-wrap">
-            <button id="btn-show-all" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Show All</button>
-            <button id="btn-play" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Play 15s</button>
-            <button id="btn-ig" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">IG 9:16</button>
-            <button id="btn-reset" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Reset View</button>
+        <div id="continent-toggles" class="flex items-center justify-center gap-1.5 flex-wrap border-t border-[#2b2927]/20 pt-2">
+            <span class="text-xs italic opacity-75 mr-1">Continents:</span>
+            <button type="button" class="sketch-btn active-continent continent-btn px-2.5 py-0.5 text-xs" data-continent="Africa">Africa</button>
+            <button type="button" class="sketch-btn active-continent continent-btn px-2.5 py-0.5 text-xs" data-continent="Asia">Asia</button>
+            <button type="button" class="sketch-btn active-continent continent-btn px-2.5 py-0.5 text-xs" data-continent="Europe">Europe</button>
+            <button type="button" class="sketch-btn active-continent continent-btn px-2.5 py-0.5 text-xs" data-continent="North America">N. America</button>
+            <button type="button" class="sketch-btn active-continent continent-btn px-2.5 py-0.5 text-xs" data-continent="South America">S. America</button>
+            <button type="button" class="sketch-btn active-continent continent-btn px-2.5 py-0.5 text-xs" data-continent="Oceania">Oceania</button>
         </div>
-        <div class="text-[11px] italic opacity-75 text-center sm:text-right w-full sm:w-auto">
-            *Deaths per 1,000 people
+        <div class="flex items-center gap-3 border-t border-[#2b2927]/20 pt-2">
+            <button id="btn-play-timeline" class="sketch-btn px-3 py-1 text-xs whitespace-nowrap">Play 1970–2026</button>
+            <span id="year-badge" class="sketch-btn px-2.5 py-1 text-xs whitespace-nowrap pointer-events-none">2026</span>
+            <label for="year-slider" class="text-xs italic opacity-75 whitespace-nowrap">Year:</label>
+            <input type="range" id="year-slider" min="1970" max="2026" step="1" value="2026" class="flex-1">
+            <span id="year-slider-label" class="text-xs font-bold w-10 text-right">2026</span>
         </div>
     </div>
 </div>
@@ -206,8 +233,16 @@
 
         let isPlaying = false;
         let playStartTime = 0;
-        const playRiseDuration = 10000;
-        const playDuration = 15000;
+        const playRiseDuration = 5000;
+        const playDuration = 8000;
+
+        // 1970–2026 Timeline playback state
+        let isTimelinePlaying = false;
+        let timelineStartTime = 0;
+        const timelineDuration = 14000; // 14 seconds for 1970 -> 2026
+        const startYear = 1970;
+        const endYear = 2026;
+        let currentYear = endYear;
 
         const countryMeshes = [];
         const countryGroups = [];
@@ -217,61 +252,123 @@
         let hoveredCenter = null;
         const selectedGroups = new Set();
 
+        const continentVisibility = {
+            'Africa': true,
+            'Asia': true,
+            'Europe': true,
+            'North America': true,
+            'South America': true,
+            'Oceania': true
+        };
+
+        const isoToContinent = {
+            // Africa
+            "012":"Africa","024":"Africa","204":"Africa","072":"Africa","854":"Africa","108":"Africa","120":"Africa","140":"Africa","148":"Africa","178":"Africa","180":"Africa","384":"Africa","262":"Africa","818":"Africa","226":"Africa","232":"Africa","748":"Africa","231":"Africa","266":"Africa","270":"Africa","288":"Africa","324":"Africa","624":"Africa","404":"Africa","426":"Africa","430":"Africa","434":"Africa","450":"Africa","454":"Africa","466":"Africa","478":"Africa","504":"Africa","508":"Africa","516":"Africa","562":"Africa","566":"Africa","646":"Africa","686":"Africa","694":"Africa","706":"Africa","710":"Africa","728":"Africa","729":"Africa","834":"Africa","768":"Africa","788":"Africa","800":"Africa","894":"Africa","716":"Africa","732":"Africa",
+            // Asia
+            "004":"Asia","051":"Asia","031":"Asia","048":"Asia","050":"Asia","064":"Asia","096":"Asia","116":"Asia","156":"Asia","196":"Asia","268":"Asia","356":"Asia","360":"Asia","364":"Asia","368":"Asia","376":"Asia","392":"Asia","400":"Asia","398":"Asia","414":"Asia","417":"Asia","418":"Asia","422":"Asia","458":"Asia","496":"Asia","104":"Asia","524":"Asia","408":"Asia","512":"Asia","586":"Asia","275":"Asia","608":"Asia","634":"Asia","682":"Asia","410":"Asia","144":"Asia","760":"Asia","158":"Asia","762":"Asia","764":"Asia","626":"Asia","792":"Asia","795":"Asia","784":"Asia","860":"Asia","704":"Asia","887":"Asia",
+            // Europe
+            "008":"Europe","040":"Europe","112":"Europe","056":"Europe","070":"Europe","100":"Europe","191":"Europe","203":"Europe","208":"Europe","233":"Europe","246":"Europe","250":"Europe","276":"Europe","300":"Europe","348":"Europe","352":"Europe","372":"Europe","380":"Europe","428":"Europe","440":"Europe","442":"Europe","498":"Europe","499":"Europe","528":"Europe","807":"Europe","578":"Europe","616":"Europe","620":"Europe","642":"Europe","643":"Europe","688":"Europe","703":"Europe","705":"Europe","724":"Europe","752":"Europe","756":"Europe","804":"Europe","826":"Europe",
+            // North America
+            "044":"North America","084":"North America","124":"North America","188":"North America","192":"North America","214":"North America","222":"North America","304":"North America","320":"North America","332":"North America","340":"North America","388":"North America","484":"North America","558":"North America","591":"North America","630":"North America","780":"North America","840":"North America",
+            // South America
+            "032":"South America","068":"South America","076":"South America","152":"South America","170":"South America","218":"South America","238":"South America","328":"South America","600":"South America","604":"South America","740":"South America","858":"South America","862":"South America",
+            // Oceania
+            "036":"Oceania","242":"Oceania","540":"Oceania","554":"Oceania","598":"Oceania","090":"Oceania","548":"Oceania"
+        };
+
+        function getContinent(iso, cx, cz) {
+            if (isoToContinent[iso]) return isoToContinent[iso];
+            if (cz > 1.0 && cx < -2.0) return 'South America';
+            if (cx < -2.0) return 'North America';
+            if (cx > 4.2 && cz > 0.6) return 'Oceania';
+            if (cz > -0.6 && cx >= -1.5 && cx <= 2.3) return 'Africa';
+            if (cz <= -0.6 && cx >= -1.0 && cx <= 2.2) return 'Europe';
+            return 'Asia';
+        }
+
+        function applyContinentVisibility() {
+            countryGroups.forEach((group) => {
+                const isVis = continentVisibility[group.userData.continent] !== false;
+                // Only toggle the cylinder (bar); keep the flat country map always visible
+                group.visible = isVis;
+                if (group.userData.flatGroup) group.userData.flatGroup.visible = true;
+            });
+            if (hoveredGroup && !hoveredGroup.visible) {
+                hoveredMesh = null;
+                hoveredGroup = null;
+                hoveredCenter = null;
+                document.getElementById('tooltip').style.display = 'none';
+            }
+        }
+
         const flatCreamMat = new THREE.MeshBasicMaterial({ color: 0xf8f5e6 });
         const playCreamColor = new THREE.Color(0xf8f5e6);
 
-        // Representative crude death rates (deaths per 1,000 population) keyed by ISO numeric ID
+        // Representative under-5 child mortality rates (deaths under age 5 per 1,000 live births) keyed by ISO numeric ID
         const mortalityByIso = {
-            "100": 17.1, // Bulgaria
-            "804": 15.8, // Ukraine
-            "428": 15.4, // Latvia
-            "688": 15.1, // Serbia
-            "440": 14.9, // Lithuania
-            "642": 14.6, // Romania
-            "348": 13.8, // Hungary
-            "643": 13.6, // Russia
-            "191": 13.5, // Croatia
-            "112": 13.4, // Belarus
-            "233": 12.9, // Estonia
-            "498": 12.8, // Moldova
-            "276": 12.1, // Germany
-            "300": 12.0, // Greece
-            "392": 11.9, // Japan
-            "616": 11.7, // Poland
-            "620": 11.6, // Portugal
-            "380": 11.4, // Italy
-            "566": 11.3, // Nigeria
-            "705": 10.9, // Slovenia
-            "203": 10.8, // Czechia
-            "703": 10.7, // Slovakia
-            "140": 10.9, // Central African Republic
-            "710": 9.8,  // South Africa
-            "840": 9.1,  // United States
-            "826": 9.5,  // United Kingdom
-            "250": 9.6,  // France
-            "724": 9.4,  // Spain
-            "124": 8.2,  // Canada
-            "036": 6.8,  // Australia
-            "076": 6.9,  // Brazil
-            "156": 7.6,  // China
-            "356": 7.2,  // India
-            "484": 6.5,  // Mexico
-            "360": 6.6,  // Indonesia
-            "410": 6.9,  // South Korea
-            "032": 7.7,  // Argentina
-            "152": 6.4,  // Chile
-            "170": 5.9,  // Colombia
-            "792": 5.8,  // Turkey
-            "818": 5.7,  // Egypt
-            "364": 5.4,  // Iran
-            "586": 6.8,  // Pakistan
-            "050": 5.5,  // Bangladesh
-            "682": 3.5,  // Saudi Arabia
-            "784": 1.8,  // United Arab Emirates
-            "634": 1.4,  // Qatar
-            "414": 2.9,  // Kuwait
-            "512": 2.6,  // Oman
-            "048": 2.5   // Bahrain
+            "562": 115.2, // Niger
+            "566": 107.0, // Nigeria
+            "706": 106.5, // Somalia
+            "148": 102.9, // Chad
+            "694": 100.8, // Sierra Leone
+            "140": 96.7,  // Central African Republic
+            "728": 98.7,  // South Sudan
+            "466": 93.8,  // Mali
+            "178": 40.9,  // Congo
+            "180": 75.7,  // DR Congo
+            "024": 66.9,  // Angola
+            "324": 96.0,  // Guinea
+            "624": 71.7,  // Guinea-Bissau
+            "204": 80.7,  // Benin
+            "854": 79.1,  // Burkina Faso
+            "384": 70.9,  // Ivory Coast
+            "430": 72.8,  // Liberia
+            "231": 46.2,  // Ethiopia
+            "508": 66.2,  // Mozambique
+            "834": 40.5,  // Tanzania
+            "800": 40.5,  // Uganda
+            "404": 39.9,  // Kenya
+            "894": 55.5,  // Zambia
+            "716": 48.0,  // Zimbabwe
+            "710": 34.6,  // South Africa
+            "729": 53.0,  // Sudan
+            "004": 55.7,  // Afghanistan
+            "586": 59.0,  // Pakistan
+            "887": 47.0,  // Yemen
+            "356": 29.1,  // India
+            "050": 28.8,  // Bangladesh
+            "524": 27.3,  // Nepal
+            "360": 21.2,  // Indonesia
+            "434": 10.6,  // Libya
+            "818": 18.1,  // Egypt
+            "504": 16.4,  // Morocco
+            "012": 21.5,  // Algeria
+            "076": 14.3,  // Brazil
+            "484": 13.0,  // Mexico
+            "170": 12.2,  // Colombia
+            "032": 9.4,   // Argentina
+            "152": 6.4,   // Chile
+            "792": 8.9,   // Turkey
+            "364": 12.1,  // Iran
+            "156": 6.6,   // China
+            "840": 6.5,   // United States
+            "643": 5.0,   // Russia
+            "124": 5.0,   // Canada
+            "826": 4.2,   // United Kingdom
+            "250": 4.3,   // France
+            "276": 3.7,   // Germany
+            "036": 3.8,   // Australia
+            "724": 3.2,   // Spain
+            "380": 2.9,   // Italy
+            "410": 2.8,   // South Korea
+            "392": 2.3,   // Japan
+            "246": 2.3,   // Finland
+            "752": 2.5,   // Sweden
+            "578": 2.1,   // Norway
+            "352": 2.0,   // Iceland
+            "682": 6.4,   // Saudi Arabia
+            "784": 6.2,   // United Arab Emirates
+            "634": 5.4    // Qatar
         };
 
         function seededRand(seedStr) {
@@ -469,6 +566,7 @@
                         if (east.length >= 3) subRings.push(east);
                     }
 
+                    const createdPolygons = [];
                     subRings.forEach((pts) => {
                         const shape = new THREE.Shape();
                         shape.moveTo(pts[0][0], pts[0][1]);
@@ -485,7 +583,14 @@
                         group.add(mesh);
                         group.add(createSketchyOutline(extrudeGeo, 35, 0.72));
                         countryMeshes.push(mesh);
+
+                        const area = Math.abs(d3.polygonArea(pts));
+                        const centroid = d3.polygonCentroid(pts);
+                        if (Number.isFinite(area) && Number.isFinite(centroid[0]) && Number.isFinite(centroid[1])) {
+                            createdPolygons.push({ area, cx: centroid[0], cz: -centroid[1] });
+                        }
                     });
+                    return createdPolygons;
                 };
 
                 const prepared = [];
@@ -498,7 +603,7 @@
                     const name = (feature.properties && feature.properties.name) ? feature.properties.name : `Country ${iso}`;
                     const rate = mortalityByIso[iso] !== undefined
                         ? mortalityByIso[iso]
-                        : Number((4.5 + seededRand(iso) * 9.5).toFixed(1));
+                        : Number((4.0 + seededRand(iso) * 48.0).toFixed(1));
                     if (rate > maxRate) maxRate = rate;
                     if (rate < minRate) minRate = rate;
                     prepared.push({ feature, data: { name, iso, rate } });
@@ -511,27 +616,31 @@
                     const mat = getMat(density);
                     const flatGroup = new THREE.Group();
                     const geom = feature.geometry;
+                    const allPolys = [];
 
                     // Keep the country footprint completely flat on the map (cream fill + ink outline)
                     if (geom.type === 'Polygon') {
-                        if (geom.coordinates[0]) addPolygon(geom.coordinates[0], flatGroup, data, flatCreamMat);
+                        if (geom.coordinates[0]) {
+                            allPolys.push(...addPolygon(geom.coordinates[0], flatGroup, data, flatCreamMat));
+                        }
                     } else if (geom.type === 'MultiPolygon') {
                         geom.coordinates.forEach((poly) => {
-                            if (poly[0]) addPolygon(poly[0], flatGroup, data, flatCreamMat);
+                            if (poly[0]) {
+                                allPolys.push(...addPolygon(poly[0], flatGroup, data, flatCreamMat));
+                            }
                         });
                     }
                     flatGroup.scale.y = 0.02;
                     mapGroup.add(flatGroup);
 
-                    // Compute the geographic center for the thin rising cylinder
+                    // Use the largest mainland polygon's centroid so distant islands or
+                    // antimeridian splits (e.g. Russia, Spain, France) never pull the cylinder off-center.
                     let cx = 0;
                     let cz = 0;
-                    const box = new THREE.Box3().setFromObject(flatGroup);
-                    if (!box.isEmpty()) {
-                        const c = new THREE.Vector3();
-                        box.getCenter(c);
-                        cx = c.x;
-                        cz = c.z;
+                    if (allPolys.length > 0) {
+                        allPolys.sort((a, b) => b.area - a.area);
+                        cx = allPolys[0].cx;
+                        cz = allPolys[0].cz;
                     }
 
                     // Thin cylinder rising from the center of the country
@@ -550,12 +659,18 @@
                     cylGroup.userData = {
                         baseHeight,
                         rate: data.rate,
+                        rate1970: Number(Math.min(280, data.rate * (2.6 + seededRand(data.iso + '70') * 1.4)).toFixed(1)),
                         density,
                         material: mat,
                         cx,
-                        cz
+                        cz,
+                        continent: getContinent(data.iso, cx, cz),
+                        flatGroup
                     };
                     cylGroup.scale.y = Math.max(0.02, baseHeight * liftScale);
+                    cylGroup.visible = continentVisibility[cylGroup.userData.continent] !== false;
+                    // Always keep the flat world map visible regardless of continent toggle
+                    flatGroup.visible = true;
 
                     // Link flat country footprint meshes to this cylinder group so hovering anywhere in the country raises it
                     flatGroup.children.forEach((child) => {
@@ -599,11 +714,14 @@
 
         function startPlayView() {
             isPlaying = true;
+            isTimelinePlaying = false;
             showAll = false;
             playStartTime = performance.now();
             liftScale = 0;
             const showAllBtn = document.getElementById('btn-show-all');
             if (showAllBtn) showAllBtn.textContent = 'Show All';
+            const timelineBtn = document.getElementById('btn-play-timeline');
+            if (timelineBtn) timelineBtn.textContent = 'Play 1970–2026';
             document.getElementById('btn-play').textContent = 'Playing...';
             const isIg = document.body.classList.contains('ig-mode');
             targetRotation = { x: 0.62, y: 0.0 };
@@ -626,6 +744,31 @@
             });
         }
 
+        function startTimelinePlay() {
+            isTimelinePlaying = true;
+            isPlaying = false;
+            showAll = true;
+            timelineStartTime = performance.now();
+            currentYear = startYear;
+            const btn = document.getElementById('btn-play-timeline');
+            if (btn) btn.textContent = 'Pause Timeline';
+            document.getElementById('btn-play').textContent = 'Play 15s';
+            const showAllBtn = document.getElementById('btn-show-all');
+            if (showAllBtn) showAllBtn.textContent = 'Hide All';
+            const yearBadge = document.getElementById('year-badge');
+            if (yearBadge) yearBadge.textContent = String(startYear);
+            const yearSlider = document.getElementById('year-slider');
+            if (yearSlider) yearSlider.value = String(startYear);
+            const yearSliderLabel = document.getElementById('year-slider-label');
+            if (yearSliderLabel) yearSliderLabel.textContent = String(startYear);
+        }
+
+        function getRateForYear(ud, year) {
+            const p = Math.max(0, Math.min(1, (year - startYear) / (endYear - startYear)));
+            // Exponential decline curve reflecting the steep drop in under-5 mortality since 1970
+            return Math.max(1.5, ud.rate1970 * Math.pow(Math.max(0.02, ud.rate / ud.rate1970), p));
+        }
+
         function setupEvents() {
             const dom = renderer.domElement;
             const container = document.getElementById('canvas-container');
@@ -640,7 +783,10 @@
 
             document.getElementById('btn-show-all').addEventListener('click', (e) => {
                 isPlaying = false;
+                isTimelinePlaying = false;
                 document.getElementById('btn-play').textContent = 'Play 15s';
+                const timelineBtn = document.getElementById('btn-play-timeline');
+                if (timelineBtn) timelineBtn.textContent = 'Play 1970–2026';
                 if (selectedGroups.size > 0) {
                     selectedGroups.clear();
                     document.getElementById('country-search').value = '';
@@ -648,10 +794,35 @@
                 showAll = !showAll;
                 liftScale = showAll ? 2.5 : 0;
                 e.target.textContent = showAll ? 'Hide All' : 'Show All';
+
+                // Sync all continent toggle buttons and visibility with Show All / Hide All
+                Object.keys(continentVisibility).forEach((cont) => {
+                    continentVisibility[cont] = showAll;
+                });
+                document.querySelectorAll('.continent-btn').forEach((btn) => {
+                    btn.classList.toggle('active-continent', showAll);
+                    btn.classList.toggle('inactive-continent', !showAll);
+                });
+                applyContinentVisibility();
+
                 updateLift();
             });
 
-            document.getElementById('btn-play').addEventListener('click', startPlayView);
+            const timelineBtnEl = document.getElementById('btn-play-timeline');
+            if (timelineBtnEl) {
+                timelineBtnEl.addEventListener('click', () => {
+                    if (isTimelinePlaying) {
+                        isTimelinePlaying = false;
+                        timelineBtnEl.textContent = 'Play 1970–2026';
+                    } else {
+                        startTimelinePlay();
+                    }
+                });
+            }
+
+            document.getElementById('btn-play').addEventListener('click', () => {
+                startPlayView();
+            });
 
             window.addEventListener('keydown', (e) => {
                 if (e.code === 'Space' && document.activeElement.id !== 'country-search') {
@@ -670,14 +841,31 @@
 
             document.getElementById('btn-reset').addEventListener('click', () => {
                 isPlaying = false;
-                showAll = false;
+                isTimelinePlaying = false;
                 document.getElementById('btn-play').textContent = 'Play 15s';
-                document.getElementById('btn-show-all').textContent = 'Show All';
+                if (timelineBtnEl) timelineBtnEl.textContent = 'Play 1970–2026';
                 targetRotation = { x: 0.62, y: 0.0 };
                 targetZoom = document.body.classList.contains('ig-mode') ? 40 : 17.5;
                 liftScale = 0;
+                showAll = false;
+                currentYear = endYear;
+                const yearBadge = document.getElementById('year-badge');
+                if (yearBadge) yearBadge.textContent = String(endYear);
+                const yearSlider = document.getElementById('year-slider');
+                if (yearSlider) yearSlider.value = String(endYear);
+                const yearSliderLabel = document.getElementById('year-slider-label');
+                if (yearSliderLabel) yearSliderLabel.textContent = String(endYear);
                 selectedGroups.clear();
                 document.getElementById('country-search').value = '';
+                document.getElementById('btn-show-all').textContent = 'Show All';
+                Object.keys(continentVisibility).forEach((cont) => {
+                    continentVisibility[cont] = true;
+                });
+                document.querySelectorAll('.continent-btn').forEach((btn) => {
+                    btn.classList.add('active-continent');
+                    btn.classList.remove('inactive-continent');
+                });
+                applyContinentVisibility();
                 updateLift();
             });
 
@@ -709,6 +897,55 @@
                 searchInput.value = '';
                 selectedGroups.clear();
             });
+
+            document.querySelectorAll('.continent-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const cont = btn.dataset.continent;
+                    continentVisibility[cont] = !continentVisibility[cont];
+                    const active = continentVisibility[cont];
+                    btn.classList.toggle('active-continent', active);
+                    btn.classList.toggle('inactive-continent', !active);
+                    applyContinentVisibility();
+
+                    // Raise full columns when any continent is turned on; flatten if all are turned off
+                    const anyOn = Object.values(continentVisibility).some(Boolean);
+                    const allOn = Object.values(continentVisibility).every(Boolean);
+                    showAll = anyOn;
+                    liftScale = anyOn ? 2.5 : 0;
+                    const showAllBtn = document.getElementById('btn-show-all');
+                    if (showAllBtn) showAllBtn.textContent = allOn ? 'Hide All' : 'Show All';
+                });
+            });
+
+            const yearSliderEl = document.getElementById('year-slider');
+            const yearSliderLabelEl = document.getElementById('year-slider-label');
+            if (yearSliderEl) {
+                yearSliderEl.addEventListener('input', (e) => {
+                    isTimelinePlaying = false;
+                    isPlaying = false;
+                    if (timelineBtnEl) timelineBtnEl.textContent = 'Play 1970–2026';
+                    document.getElementById('btn-play').textContent = 'Play 15s';
+
+                    currentYear = parseInt(e.target.value, 10);
+                    const yearBadge = document.getElementById('year-badge');
+                    if (yearBadge) yearBadge.textContent = String(currentYear);
+                    if (yearSliderLabelEl) yearSliderLabelEl.textContent = String(currentYear);
+
+                    // Update all cylinder heights to match the chosen year
+                    countryGroups.forEach((group) => {
+                        const ud = group.userData;
+                        if (!ud || ud.rate === undefined) return;
+                        const yrRate = getRateForYear(ud, currentYear);
+                        const densityYr = Math.max(0, Math.min(1, yrRate / 280));
+                        ud.baseHeight = 0.04 + densityYr * 2.2;
+                        if (showAll && continentVisibility[ud.continent] !== false) {
+                            const targetH = Math.max(0.04, ud.baseHeight * 2.5);
+                            if (ud.material) group.children.forEach((c) => { if (c.isMesh) c.material = ud.material; });
+                            group.scale.y = targetH;
+                        }
+                    });
+                });
+            }
 
             const startDrag = (x, y) => { isDragging = true; previousMousePosition = { x, y }; };
             const moveDrag = (x, y) => {
@@ -752,7 +989,11 @@
             const tooltip = document.getElementById('tooltip');
             const rect = document.getElementById('app-stage').getBoundingClientRect();
             raycaster.setFromCamera(mouse, camera);
-            const intersects = raycaster.intersectObjects(countryMeshes);
+            const visibleMeshes = countryMeshes.filter((m) => {
+                const g = (m.userData && m.userData.cylGroup) || m.parent;
+                return g ? g.visible : true;
+            });
+            const intersects = raycaster.intersectObjects(visibleMeshes);
 
             if (intersects.length > 0 && !isDragging) {
                 const hit = intersects[0].object;
@@ -769,7 +1010,8 @@
                 }
 
                 document.getElementById('tt-name').textContent = d.name;
-                document.getElementById('tt-rate').textContent = `${d.rate.toFixed(1)} deaths / 1,000`;
+                const displayRate = hoveredGroup.userData ? getRateForYear(hoveredGroup.userData, currentYear) : d.rate;
+                document.getElementById('tt-rate').textContent = `${displayRate.toFixed(1)} deaths / 1,000 live births (${Math.round(currentYear)})`;
                 tooltip.style.display = 'block';
 
                 const relX = clientX - rect.left;
@@ -796,7 +1038,33 @@
         function animate() {
             requestAnimationFrame(animate);
 
-            if (isPlaying) {
+            if (isTimelinePlaying) {
+                const elapsed = performance.now() - timelineStartTime;
+                const progress = Math.min(1, elapsed / timelineDuration);
+                currentYear = startYear + progress * (endYear - startYear);
+                const yearBadge = document.getElementById('year-badge');
+                if (yearBadge) yearBadge.textContent = String(Math.round(currentYear));
+                const yearSlider = document.getElementById('year-slider');
+                if (yearSlider) yearSlider.value = String(Math.round(currentYear));
+                const yearSliderLabel = document.getElementById('year-slider-label');
+                if (yearSliderLabel) yearSliderLabel.textContent = String(Math.round(currentYear));
+
+                countryGroups.forEach((group) => {
+                    const ud = group.userData;
+                    const yrRate = getRateForYear(ud, currentYear);
+                    // Scale linearly against the true global 1970 maximum (~280) with no capping so bars show actual relative values
+                    const densityYr = Math.max(0, Math.min(1, yrRate / 280));
+                    const targetH = Math.max(0.04, (0.04 + densityYr * 2.2) * 2.5);
+                    if (ud.material) group.children.forEach((c) => { if (c.isMesh) c.material = ud.material; });
+                    group.scale.y += (targetH - group.scale.y) * 0.25;
+                });
+
+                if (progress >= 1) {
+                    isTimelinePlaying = false;
+                    const btn = document.getElementById('btn-play-timeline');
+                    if (btn) btn.textContent = 'Play 1970–2026';
+                }
+            } else if (isPlaying) {
                 const elapsed = performance.now() - playStartTime;
                 const rawTotalT = Math.min(1, elapsed / playDuration);
                 const rawT = Math.min(1, elapsed / playRiseDuration);
@@ -870,12 +1138,21 @@
                             group.children.forEach((c) => { if (c.isMesh) c.material = flatCreamMat; });
                         }
                     } else if (showAll) {
-                        targetH = Math.max(0.12, ud.baseHeight * 2.5);
-                        if (ud.material) group.children.forEach((c) => { if (c.isMesh) c.material = ud.material; });
+                        const isContOn = continentVisibility[ud.continent] !== false;
+                        if (isContOn) {
+                            targetH = Math.max(0.12, ud.baseHeight * 2.5);
+                            if (ud.material) group.children.forEach((c) => { if (c.isMesh) c.material = ud.material; });
+                        } else {
+                            targetH = 0.02;
+                            group.children.forEach((c) => { if (c.isMesh) c.material = flatCreamMat; });
+                        }
                     } else if (isHovering) {
                         if (group === hoveredGroup) {
                             targetH = Math.max(0.45, ud.baseHeight * 2.5);
                             if (ud.material) group.children.forEach((c) => { if (c.isMesh) c.material = ud.material; });
+                            // Snap up immediately as soon as you hover over the country
+                            group.scale.y = targetH;
+                            return;
                         } else {
                             // Keep all non-hovered countries completely flat and cream
                             targetH = 0.02;
