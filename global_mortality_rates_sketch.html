@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Mortality Rates by Country</title>
+    <!-- Tailwind CSS for responsive UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D Rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- D3 & TopoJSON for real world country boundaries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+    <!-- Google Fonts: EB Garamond for classic 19th-century science book feel -->
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f5e6;
+            margin: 0;
+            overflow: hidden;
+            font-family: 'EB Garamond', Georgia, serif;
+            color: #2b2927;
+            user-select: none;
+            background-image:
+                radial-gradient(rgba(160, 150, 125, 0.22) 0.6px, transparent 0.6px),
+                radial-gradient(rgba(120, 112, 95, 0.12) 0.5px, transparent 0.5px),
+                linear-gradient(to bottom right, rgba(255, 252, 240, 0.4), rgba(225, 218, 192, 0.35));
+            background-size: 18px 18px, 31px 31px, 100% 100%;
+            background-position: 0 0, 9px 13px, 0 0;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        .sketch-panel {
+            background: rgba(248, 245, 230, 0.88);
+            border: 2px solid #2b2927;
+            border-radius: 12px 15px 11px 14px / 14px 11px 15px 12px;
+            box-shadow: 4px 4px 0px rgba(43, 41, 39, 0.15);
+            backdrop-filter: blur(4px);
+        }
+
+        .sketch-btn {
+            background: #f8f5e6;
+            border: 2px solid #2b2927;
+            border-radius: 8px 10px 7px 9px / 9px 7px 10px 8px;
+            transition: all 0.15s ease;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .sketch-btn:hover {
+            background: #ebe5ce;
+            transform: translate(-1px, -1px);
+            box-shadow: 2px 2px 0px #2b2927;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            width: 100%;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 4px;
+            background: #2b2927;
+            border-radius: 2px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #f8f5e6;
+            border: 2px solid #2b2927;
+            margin-top: -7px;
+            cursor: pointer;
+        }
+
+        #tooltip {
+            position: absolute;
+            pointer-events: none;
+            display: none;
+            z-index: 20;
+            max-width: 240px;
+            transition: opacity 0.12s ease;
+        }
+
+        body.ig-mode {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #2b2927;
+            background-image: none;
+        }
+
+        #app-stage {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #f8f5e6;
+            background-image:
+                radial-gradient(rgba(160, 150, 125, 0.22) 0.6px, transparent 0.6px),
+                radial-gradient(rgba(120, 112, 95, 0.12) 0.5px, transparent 0.5px),
+                linear-gradient(to bottom right, rgba(255, 252, 240, 0.4), rgba(225, 218, 192, 0.35));
+            background-size: 18px 18px, 31px 31px, 100% 100%;
+            background-position: 0 0, 9px 13px, 0 0;
+            transition: width 0.25s ease, height 0.25s ease;
+        }
+
+        body.ig-mode #app-stage {
+            height: 96vh;
+            width: calc(96vh * 9 / 16);
+            max-width: 100vw;
+            max-height: calc(100vw * 16 / 9);
+            border: 3px solid #2b2927;
+            border-radius: 18px;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+        }
+
+        body.ig-mode #header-overlay {
+            top: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            width: 88%;
+        }
+
+        body.ig-mode #controls-panel {
+            bottom: 1.5rem;
+            width: 90%;
+            padding: 0.75rem 0.9rem;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        #controls-panel {
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+
+        #controls-panel:hover,
+        #controls-panel:focus-within {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen">
+<div id="app-stage">
+
+    <!-- Header Overlay -->
+    <div id="header-overlay" class="absolute top-4 left-1/2 -translate-x-1/2 md:top-6 z-10 pointer-events-none text-center w-[92%] max-w-2xl">
+        <h1 class="text-2xl md:text-4xl font-normal tracking-[0.08em] text-[#2b2927]" style="font-variant: small-caps;">Global Mortality Rates by Country</h1>
+        <p class="text-sm md:text-base italic opacity-85 leading-snug mt-1">Crude death rate per 1,000 population • Drag to rotate • Hover nations</p>
+    </div>
+
+    <!-- Floating Hover Tooltip -->
+    <div id="tooltip" class="sketch-panel px-3 py-2 text-sm shadow-md">
+        <div id="tt-name" class="font-bold text-base leading-tight">Country</div>
+        <div id="tt-rate" class="text-sm font-bold mt-1">0.0 deaths / 1,000</div>
+        <div id="tt-note" class="text-xs italic opacity-80 mt-0.5">Estimated crude mortality rate</div>
+    </div>
+
+    <!-- Main 3D Canvas Container -->
+    <div id="canvas-container" class="w-full h-full"></div>
+
+    <!-- Data Source Attribution -->
+    <div id="source-note" class="absolute bottom-3 left-4 z-10 pointer-events-none text-[11px] italic opacity-70 text-[#2b2927] max-w-[270px] leading-snug hidden sm:block">
+        Source: World boundaries via <span class="not-italic">world-atlas</span> (1:110m TopoJSON). Rates are illustrative crude death rates (deaths per 1,000 residents) inspired by UN / World Bank estimates.
+    </div>
+
+    <!-- Controls Panel -->
+    <div id="controls-panel" class="absolute bottom-4 left-1/2 -translate-x-1/2 w-[92%] max-w-3xl z-10 sketch-panel p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-2 w-full sm:w-52">
+            <input type="text" id="country-search" list="country-list" placeholder="Search country..." autocomplete="off"
+                class="w-full px-2.5 py-1 text-sm bg-[#fcfaf2] border-2 border-[#2b2927] rounded-md italic focus:outline-none">
+            <datalist id="country-list"></datalist>
+            <button id="btn-clear-search" class="sketch-btn px-2 py-1 text-xs" title="Clear country">×</button>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto justify-center flex-wrap">
+            <button id="btn-show-all" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Show All</button>
+            <button id="btn-play" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Play 15s</button>
+            <button id="btn-ig" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">IG 9:16</button>
+            <button id="btn-reset" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Reset View</button>
+        </div>
+        <div class="text-[11px] italic opacity-75 text-center sm:text-right w-full sm:w-auto">
+            *Deaths per 1,000 people
+        </div>
+    </div>
+</div>
+
+    <script>
+        let scene, camera, renderer, mapGroup;
+        let raycaster, mouse;
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let targetRotation = { x: 0.62, y: 0.0 };
+        let currentRotation = { x: 0.62, y: 0.0 };
+        let targetZoom = 17.5;
+        let currentZoom = 17.5;
+        let liftScale = 0;
+        let showAll = false;
+
+        let isPlaying = false;
+        let playStartTime = 0;
+        const playRiseDuration = 10000;
+        const playDuration = 15000;
+
+        const countryMeshes = [];
+        const countryGroups = [];
+        const matCache = {};
+        let hoveredMesh = null;
+        let hoveredGroup = null;
+        let hoveredCenter = null;
+        const selectedGroups = new Set();
+
+        const flatCreamMat = new THREE.MeshBasicMaterial({ color: 0xf8f5e6 });
+        const playCreamColor = new THREE.Color(0xf8f5e6);
+
+        // Representative crude death rates (deaths per 1,000 population) keyed by ISO numeric ID
+        const mortalityByIso = {
+            "100": 17.1, // Bulgaria
+            "804": 15.8, // Ukraine
+            "428": 15.4, // Latvia
+            "688": 15.1, // Serbia
+            "440": 14.9, // Lithuania
+            "642": 14.6, // Romania
+            "348": 13.8, // Hungary
+            "643": 13.6, // Russia
+            "191": 13.5, // Croatia
+            "112": 13.4, // Belarus
+            "233": 12.9, // Estonia
+            "498": 12.8, // Moldova
+            "276": 12.1, // Germany
+            "300": 12.0, // Greece
+            "392": 11.9, // Japan
+            "616": 11.7, // Poland
+            "620": 11.6, // Portugal
+            "380": 11.4, // Italy
+            "566": 11.3, // Nigeria
+            "705": 10.9, // Slovenia
+            "203": 10.8, // Czechia
+            "703": 10.7, // Slovakia
+            "140": 10.9, // Central African Republic
+            "710": 9.8,  // South Africa
+            "840": 9.1,  // United States
+            "826": 9.5,  // United Kingdom
+            "250": 9.6,  // France
+            "724": 9.4,  // Spain
+            "124": 8.2,  // Canada
+            "036": 6.8,  // Australia
+            "076": 6.9,  // Brazil
+            "156": 7.6,  // China
+            "356": 7.2,  // India
+            "484": 6.5,  // Mexico
+            "360": 6.6,  // Indonesia
+            "410": 6.9,  // South Korea
+            "032": 7.7,  // Argentina
+            "152": 6.4,  // Chile
+            "170": 5.9,  // Colombia
+            "792": 5.8,  // Turkey
+            "818": 5.7,  // Egypt
+            "364": 5.4,  // Iran
+            "586": 6.8,  // Pakistan
+            "050": 5.5,  // Bangladesh
+            "682": 3.5,  // Saudi Arabia
+            "784": 1.8,  // United Arab Emirates
+            "634": 1.4,  // Qatar
+            "414": 2.9,  // Kuwait
+            "512": 2.6,  // Oman
+            "048": 2.5   // Bahrain
+        };
+
+        function seededRand(seedStr) {
+            let h = 2166136261 >>> 0;
+            for (let i = 0; i < seedStr.length; i++) {
+                h ^= seedStr.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return ((h >>> 0) % 10000) / 10000;
+        }
+
+        function createPencilTexture(density = 0.5) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            const curve = Math.pow(density, 0.85);
+            const r = Math.round(248 - curve * 198);
+            const g = Math.round(245 - curve * 199);
+            const b = Math.round(230 - curve * 190);
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+            ctx.fillRect(0, 0, 512, 512);
+
+            const step = Math.max(2.2, 8 - density * 5.5);
+            if (density > 0.02) {
+                for (let i = -512; i < 1024; i += step) {
+                    const alpha = (0.05 + density * 0.28 + Math.random() * 0.08) * Math.min(1, density * 4);
+                    ctx.strokeStyle = `rgba(30, 28, 26, ${alpha})`;
+                    ctx.lineWidth = 0.6 + Math.random() * 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(i + (Math.random() - 0.5) * 4, 0);
+                    ctx.quadraticCurveTo(i + 256 + (Math.random() - 0.5) * 6, 256, i + 512 + (Math.random() - 0.5) * 4, 512);
+                    ctx.stroke();
+                }
+            }
+
+            if (density > 0.25) {
+                const crossStep = Math.max(3.2, 14 - density * 10);
+                for (let i = -512; i < 1024; i += crossStep) {
+                    ctx.strokeStyle = `rgba(25, 23, 21, ${0.06 + density * 0.24})`;
+                    ctx.lineWidth = 0.5 + Math.random() * 0.9;
+                    ctx.beginPath();
+                    ctx.moveTo(i + 512, 0);
+                    ctx.lineTo(i + (Math.random() - 0.5) * 5, 512);
+                    ctx.stroke();
+                }
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        function createSketchyOutline(geometry, thresholdAngle = 35, opacity = 0.72) {
+            const baseEdges = new THREE.EdgesGeometry(geometry, thresholdAngle);
+            const positions = baseEdges.attributes.position.array;
+            const jittered = new Float32Array(positions.length);
+            for (let i = 0; i < positions.length; i += 3) {
+                jittered[i] = positions[i] + (Math.random() - 0.5) * 0.014;
+                jittered[i + 1] = positions[i + 1] + (Math.random() - 0.5) * 0.014;
+                jittered[i + 2] = positions[i + 2] + (Math.random() - 0.5) * 0.014;
+            }
+            const lineGeo = new THREE.BufferGeometry();
+            lineGeo.setAttribute('position', new THREE.BufferAttribute(jittered, 3));
+            return new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({
+                color: 0x2b2927,
+                transparent: true,
+                opacity
+            }));
+        }
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth || window.innerWidth;
+            const h = container.clientHeight || window.innerHeight;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf8f5e6);
+
+            camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+            camera.position.z = currentZoom;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            mapGroup = new THREE.Group();
+            scene.add(mapGroup);
+
+            buildBaseMap();
+            buildWorld();
+            setupEvents();
+            animate();
+        }
+
+        function buildBaseMap() {
+            const gridHelper = new THREE.GridHelper(16, 16, 0x2b2927, 0x2b2927);
+            gridHelper.position.set(0, 0.002, 0);
+            gridHelper.material.opacity = 0.05;
+            gridHelper.material.transparent = true;
+            mapGroup.add(gridHelper);
+
+            const arrowPts = [
+                new THREE.Vector3(6.8, 0.03, 3.8),
+                new THREE.Vector3(6.8, 0.03, 2.7),
+                new THREE.Vector3(6.55, 0.03, 3.05),
+                new THREE.Vector3(6.8, 0.03, 2.7),
+                new THREE.Vector3(7.05, 0.03, 3.05)
+            ];
+            const arrowGeo = new THREE.BufferGeometry().setFromPoints(arrowPts);
+            mapGroup.add(new THREE.Line(arrowGeo, new THREE.LineBasicMaterial({ color: 0x2b2927, opacity: 0.65, transparent: true })));
+        }
+
+        function updateLift() {
+            const isFlat = liftScale <= 0.001;
+            countryGroups.forEach((group) => {
+                const ud = group.userData;
+                if (ud && ud.baseHeight !== undefined) {
+                    group.scale.y = Math.max(0.02, ud.baseHeight * liftScale);
+                    if (ud.material) {
+                        const targetMat = isFlat ? flatCreamMat : ud.material;
+                        group.children.forEach((c) => { if (c.isMesh) c.material = targetMat; });
+                    }
+                }
+            });
+        }
+
+        async function buildWorld() {
+            const textureCache = {};
+            function getTexture(density) {
+                const bucket = Math.round(density * 10);
+                if (!textureCache[bucket]) {
+                    const tex = createPencilTexture(bucket / 10);
+                    tex.repeat.set(0.35, 0.35);
+                    textureCache[bucket] = tex;
+                }
+                return textureCache[bucket];
+            }
+
+            function getMat(density) {
+                const bucket = Math.round(density * 20);
+                if (!matCache[bucket]) {
+                    matCache[bucket] = new THREE.MeshBasicMaterial({
+                        color: 0xffffff,
+                        map: getTexture(bucket / 20),
+                        transparent: false,
+                        opacity: 1
+                    });
+                }
+                return matCache[bucket];
+            }
+
+            try {
+                const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+                const world = await res.json();
+                const geojson = topojson.feature(world, world.objects.countries);
+
+                // Exclude Antarctica (010) for a clean global projection
+                const features = geojson.features.filter((f) => String(f.id || '').padStart(3, '0') !== '010');
+                const worldGeojson = { type: 'FeatureCollection', features };
+                const projection = d3.geoNaturalEarth1().fitSize([15, 7.6], worldGeojson);
+
+                const addPolygon = (ring, group, data, mat) => {
+                    // Split rings that cross the antimeridian (±180°) so Russia & Fiji
+                    // don't draw giant horizontal bands across the entire map.
+                    const projected = [];
+                    for (let i = 0; i < ring.length; i++) {
+                        const pt = projection(ring[i]);
+                        if (!pt) continue;
+                        projected.push([pt[0] - 7.5, -(pt[1] - 3.8)]);
+                    }
+                    if (projected.length < 3) return;
+
+                    let crossesDateLine = false;
+                    for (let i = 1; i < projected.length; i++) {
+                        if (Math.abs(projected[i][0] - projected[i - 1][0]) > 7.5) {
+                            crossesDateLine = true;
+                            break;
+                        }
+                    }
+
+                    const subRings = [];
+                    if (!crossesDateLine) {
+                        subRings.push(projected);
+                    } else {
+                        const west = projected.filter((p) => p[0] < 0);
+                        const east = projected.filter((p) => p[0] >= 0);
+                        if (west.length >= 3) subRings.push(west);
+                        if (east.length >= 3) subRings.push(east);
+                    }
+
+                    subRings.forEach((pts) => {
+                        const shape = new THREE.Shape();
+                        shape.moveTo(pts[0][0], pts[0][1]);
+                        for (let i = 1; i < pts.length; i++) {
+                            shape.lineTo(pts[i][0], pts[i][1]);
+                        }
+                        shape.closePath();
+
+                        const extrudeGeo = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 1 });
+                        extrudeGeo.rotateX(-Math.PI / 2);
+
+                        const mesh = new THREE.Mesh(extrudeGeo, mat);
+                        mesh.userData = data;
+                        group.add(mesh);
+                        group.add(createSketchyOutline(extrudeGeo, 35, 0.72));
+                        countryMeshes.push(mesh);
+                    });
+                };
+
+                const prepared = [];
+                let maxRate = 0;
+                let minRate = Infinity;
+
+                features.forEach((feature) => {
+                    if (!feature.geometry) return;
+                    const iso = String(feature.id || '').padStart(3, '0');
+                    const name = (feature.properties && feature.properties.name) ? feature.properties.name : `Country ${iso}`;
+                    const rate = mortalityByIso[iso] !== undefined
+                        ? mortalityByIso[iso]
+                        : Number((4.5 + seededRand(iso) * 9.5).toFixed(1));
+                    if (rate > maxRate) maxRate = rate;
+                    if (rate < minRate) minRate = rate;
+                    prepared.push({ feature, data: { name, iso, rate } });
+                });
+
+                const span = Math.max(1, maxRate - minRate);
+
+                prepared.forEach(({ feature, data }) => {
+                    const density = Math.max(0, Math.min(1, (data.rate - minRate) / span));
+                    const mat = getMat(density);
+                    const flatGroup = new THREE.Group();
+                    const geom = feature.geometry;
+
+                    // Keep the country footprint completely flat on the map (cream fill + ink outline)
+                    if (geom.type === 'Polygon') {
+                        if (geom.coordinates[0]) addPolygon(geom.coordinates[0], flatGroup, data, flatCreamMat);
+                    } else if (geom.type === 'MultiPolygon') {
+                        geom.coordinates.forEach((poly) => {
+                            if (poly[0]) addPolygon(poly[0], flatGroup, data, flatCreamMat);
+                        });
+                    }
+                    flatGroup.scale.y = 0.02;
+                    mapGroup.add(flatGroup);
+
+                    // Compute the geographic center for the thin rising cylinder
+                    let cx = 0;
+                    let cz = 0;
+                    const box = new THREE.Box3().setFromObject(flatGroup);
+                    if (!box.isEmpty()) {
+                        const c = new THREE.Vector3();
+                        box.getCenter(c);
+                        cx = c.x;
+                        cz = c.z;
+                    }
+
+                    // Thin cylinder rising from the center of the country
+                    const cylGroup = new THREE.Group();
+                    const baseHeight = 0.08 + (density * 1.9);
+                    cylGroup.position.set(cx, 0.02, cz);
+
+                    const cylGeo = new THREE.CylinderGeometry(0.065, 0.065, 1, 14);
+                    cylGeo.translate(0, 0.5, 0);
+                    const initialMat = liftScale <= 0.001 ? flatCreamMat : mat;
+                    const cylMesh = new THREE.Mesh(cylGeo, initialMat);
+                    cylMesh.userData = data;
+                    cylGroup.add(cylMesh);
+                    cylGroup.add(createSketchyOutline(cylGeo, 35, 0.72));
+
+                    cylGroup.userData = {
+                        baseHeight,
+                        rate: data.rate,
+                        density,
+                        material: mat,
+                        cx,
+                        cz
+                    };
+                    cylGroup.scale.y = Math.max(0.02, baseHeight * liftScale);
+
+                    // Link flat country footprint meshes to this cylinder group so hovering anywhere in the country raises it
+                    flatGroup.children.forEach((child) => {
+                        if (child.isMesh) {
+                            child.userData.cylGroup = cylGroup;
+                        }
+                    });
+                    cylMesh.userData.cylGroup = cylGroup;
+
+                    countryMeshes.push(cylMesh);
+                    countryGroups.push(cylGroup);
+                    mapGroup.add(cylGroup);
+                });
+
+                const datalist = document.getElementById('country-list');
+                if (datalist) {
+                    const frag = document.createDocumentFragment();
+                    prepared
+                        .slice()
+                        .sort((a, b) => a.data.name.localeCompare(b.data.name))
+                        .forEach(({ data }) => {
+                            const opt = document.createElement('option');
+                            opt.value = data.name;
+                            frag.appendChild(opt);
+                        });
+                    datalist.appendChild(frag);
+                }
+
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('autoplay') === '1') {
+                    startPlayView();
+                }
+            } catch (err) {
+                console.error('Failed to load world boundaries:', err);
+            }
+        }
+
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        function startPlayView() {
+            isPlaying = true;
+            showAll = false;
+            playStartTime = performance.now();
+            liftScale = 0;
+            const showAllBtn = document.getElementById('btn-show-all');
+            if (showAllBtn) showAllBtn.textContent = 'Show All';
+            document.getElementById('btn-play').textContent = 'Playing...';
+            const isIg = document.body.classList.contains('ig-mode');
+            targetRotation = { x: 0.62, y: 0.0 };
+            targetZoom = isIg ? 40 : 17.5;
+
+            countryGroups.forEach((group) => {
+                const ud = group.userData;
+                group.scale.y = 0.02;
+                if (!ud.playMat) {
+                    const curve = Math.pow(ud.density || 0, 0.85);
+                    ud.targetColor = new THREE.Color(
+                        (248 - curve * 198) / 255,
+                        (245 - curve * 199) / 255,
+                        (230 - curve * 190) / 255
+                    );
+                    ud.playMat = new THREE.MeshBasicMaterial({ color: 0xf8f5e6, transparent: false, opacity: 1 });
+                }
+                ud.playMat.color.copy(playCreamColor);
+                group.children.forEach((c) => { if (c.isMesh) c.material = ud.playMat; });
+            });
+        }
+
+        function setupEvents() {
+            const dom = renderer.domElement;
+            const container = document.getElementById('canvas-container');
+
+            const handleResize = () => {
+                const w = container.clientWidth || window.innerWidth;
+                const h = container.clientHeight || window.innerHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            };
+
+            document.getElementById('btn-show-all').addEventListener('click', (e) => {
+                isPlaying = false;
+                document.getElementById('btn-play').textContent = 'Play 15s';
+                if (selectedGroups.size > 0) {
+                    selectedGroups.clear();
+                    document.getElementById('country-search').value = '';
+                }
+                showAll = !showAll;
+                liftScale = showAll ? 2.5 : 0;
+                e.target.textContent = showAll ? 'Hide All' : 'Show All';
+                updateLift();
+            });
+
+            document.getElementById('btn-play').addEventListener('click', startPlayView);
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && document.activeElement.id !== 'country-search') {
+                    e.preventDefault();
+                    startPlayView();
+                }
+            });
+
+            document.getElementById('btn-ig').addEventListener('click', (e) => {
+                document.body.classList.toggle('ig-mode');
+                const isIg = document.body.classList.contains('ig-mode');
+                e.target.textContent = isIg ? 'Full View' : 'IG 9:16';
+                targetZoom = isIg ? 40 : 17.5;
+                setTimeout(handleResize, 260);
+            });
+
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                isPlaying = false;
+                showAll = false;
+                document.getElementById('btn-play').textContent = 'Play 15s';
+                document.getElementById('btn-show-all').textContent = 'Show All';
+                targetRotation = { x: 0.62, y: 0.0 };
+                targetZoom = document.body.classList.contains('ig-mode') ? 40 : 17.5;
+                liftScale = 0;
+                selectedGroups.clear();
+                document.getElementById('country-search').value = '';
+                updateLift();
+            });
+
+            const searchInput = document.getElementById('country-search');
+            const applySearch = () => {
+                const q = searchInput.value.trim().toLowerCase();
+                selectedGroups.clear();
+                if (!q) return;
+                let exactMatch = null;
+                const partial = new Set();
+                for (let i = 0; i < countryMeshes.length; i++) {
+                    const ud = countryMeshes[i].userData || {};
+                    const name = (ud.name || '').toLowerCase();
+                    const targetGroup = ud.cylGroup || countryMeshes[i].parent;
+                    if (name === q) { exactMatch = targetGroup; break; }
+                    if (name.includes(q)) partial.add(targetGroup);
+                }
+                if (exactMatch) selectedGroups.add(exactMatch);
+                else partial.forEach((g) => selectedGroups.add(g));
+                if (selectedGroups.size > 0) {
+                    isPlaying = false;
+                    document.getElementById('btn-play').textContent = 'Play 15s';
+                }
+            };
+            searchInput.addEventListener('input', applySearch);
+            searchInput.addEventListener('change', applySearch);
+
+            document.getElementById('btn-clear-search').addEventListener('click', () => {
+                searchInput.value = '';
+                selectedGroups.clear();
+            });
+
+            const startDrag = (x, y) => { isDragging = true; previousMousePosition = { x, y }; };
+            const moveDrag = (x, y) => {
+                const rect = dom.getBoundingClientRect();
+                mouse.x = ((x - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((y - rect.top) / rect.height) * 2 + 1;
+                if (!isDragging) return;
+                targetRotation.y += (x - previousMousePosition.x) * 0.007;
+                targetRotation.x = Math.max(0.15, Math.min(Math.PI / 2 - 0.05, targetRotation.x + (y - previousMousePosition.y) * 0.007));
+                previousMousePosition = { x, y };
+            };
+            const endDrag = () => { isDragging = false; };
+
+            dom.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => {
+                moveDrag(e.clientX, e.clientY);
+                updateTooltip(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', endDrag);
+
+            dom.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            dom.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1) {
+                    moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                    updateTooltip(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', endDrag);
+
+            dom.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                targetZoom = Math.max(7.5, Math.min(48, targetZoom + e.deltaY * 0.008));
+            }, { passive: false });
+
+            window.addEventListener('resize', handleResize);
+        }
+
+        function updateTooltip(clientX, clientY) {
+            const tooltip = document.getElementById('tooltip');
+            const rect = document.getElementById('app-stage').getBoundingClientRect();
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(countryMeshes);
+
+            if (intersects.length > 0 && !isDragging) {
+                const hit = intersects[0].object;
+                const d = hit.userData;
+                const targetGroup = d.cylGroup || hit.parent;
+                if (hoveredGroup && hoveredGroup !== targetGroup && hoveredGroup.userData.material) {
+                    hoveredGroup.children.forEach((c) => { if (c.isMesh) c.material = hoveredGroup.userData.material; });
+                }
+                hoveredMesh = hit;
+                hoveredGroup = targetGroup;
+                hoveredCenter = { x: hoveredGroup.userData.cx || 0, z: hoveredGroup.userData.cz || 0 };
+                if (hoveredGroup.userData.material) {
+                    hoveredGroup.children.forEach((c) => { if (c.isMesh) c.material = hoveredGroup.userData.material; });
+                }
+
+                document.getElementById('tt-name').textContent = d.name;
+                document.getElementById('tt-rate').textContent = `${d.rate.toFixed(1)} deaths / 1,000`;
+                tooltip.style.display = 'block';
+
+                const relX = clientX - rect.left;
+                const relY = clientY - rect.top;
+                const ttW = tooltip.offsetWidth || 200;
+                const ttH = tooltip.offsetHeight || 68;
+                let leftPos = relX + 24;
+                let topPos = relY - ttH - 20;
+                if (leftPos + ttW > rect.width - 12) leftPos = relX - ttW - 24;
+                if (topPos < 12) topPos = relY + 20;
+                tooltip.style.left = `${Math.max(12, Math.min(rect.width - ttW - 12, leftPos))}px`;
+                tooltip.style.top = `${Math.max(12, Math.min(rect.height - ttH - 12, topPos))}px`;
+            } else {
+                if (hoveredMesh && hoveredGroup && hoveredGroup.userData.material) {
+                    hoveredGroup.children.forEach((c) => { if (c.isMesh) c.material = hoveredGroup.userData.material; });
+                }
+                hoveredMesh = null;
+                hoveredGroup = null;
+                hoveredCenter = null;
+                tooltip.style.display = 'none';
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (isPlaying) {
+                const elapsed = performance.now() - playStartTime;
+                const rawTotalT = Math.min(1, elapsed / playDuration);
+                const rawT = Math.min(1, elapsed / playRiseDuration);
+                const t = easeInOutCubic(rawT);
+                const targetLift = 2.5;
+
+                if (elapsed <= playRiseDuration) {
+                    liftScale = targetLift * t;
+                    targetRotation.x = 0.62 - (0.62 - 0.52) * t;
+                    targetRotation.y = -0.18 * t;
+                }
+
+                const isPostRise = elapsed > playRiseDuration;
+                const dropDuration = 700;
+                const postElapsed = Math.max(0, elapsed - playRiseDuration);
+                const isDropPhase = isPostRise && postElapsed < dropDuration;
+                const isWavePhase = isPostRise && postElapsed >= dropDuration;
+                const dropT = isDropPhase ? easeInOutCubic(postElapsed / dropDuration) : 1;
+                const waveT = isWavePhase ? Math.min(1, (postElapsed - dropDuration) / (playDuration - playRiseDuration - dropDuration)) : 0;
+                const waveCenterX = -8.5 + waveT * 17.0;
+                const waveWidth = 1.65;
+
+                countryGroups.forEach((group) => {
+                    const ud = group.userData;
+                    const finalH = Math.max(0.12, ud.baseHeight * targetLift);
+                    let curH = 0.02 + (finalH - 0.02) * t;
+                    let colorT = t;
+
+                    if (isDropPhase) {
+                        curH = finalH * (1 - dropT) + 0.02 * dropT;
+                        colorT = 1 - dropT;
+                    } else if (isWavePhase) {
+                        const distX = (ud.cx || 0) - waveCenterX;
+                        const waveFactor = Math.exp(-(distX * distX) / (2 * waveWidth * waveWidth));
+                        curH = 0.02 + waveFactor * (0.85 + ud.baseHeight * 2.15);
+                        colorT = Math.min(1, waveFactor * 1.15);
+                    }
+                    group.scale.y = curH;
+
+                    if (ud.playMat && ud.targetColor) {
+                        const curve = Math.pow((ud.density || 0) * colorT, 0.85);
+                        ud.playMat.color.setRGB(
+                            (248 - curve * 198) / 255,
+                            (245 - curve * 199) / 255,
+                            (230 - curve * 190) / 255
+                        );
+                    }
+                });
+
+                if (rawTotalT >= 1) startPlayView();
+            } else {
+                const isHovering = !!hoveredGroup && !!hoveredCenter;
+                if (isHovering && !showAll && liftScale !== 2.5) {
+                    liftScale = 2.5;
+                } else if (!isHovering && !showAll && selectedGroups.size === 0 && liftScale !== 0) {
+                    // Default lift scale back to 0 when not hovering a country (e.g., over the ocean)
+                    liftScale = 0;
+                }
+
+                countryGroups.forEach((group) => {
+                    const ud = group.userData;
+                    if (!ud || ud.baseHeight === undefined) return;
+                    let targetH;
+
+                    if (selectedGroups.size > 0) {
+                        if (selectedGroups.has(group)) {
+                            targetH = Math.max(0.55, ud.baseHeight * Math.max(liftScale, 1.35));
+                            if (ud.material) group.children.forEach((c) => { if (c.isMesh) c.material = ud.material; });
+                        } else {
+                            targetH = 0.02;
+                            group.children.forEach((c) => { if (c.isMesh) c.material = flatCreamMat; });
+                        }
+                    } else if (showAll) {
+                        targetH = Math.max(0.12, ud.baseHeight * 2.5);
+                        if (ud.material) group.children.forEach((c) => { if (c.isMesh) c.material = ud.material; });
+                    } else if (isHovering) {
+                        if (group === hoveredGroup) {
+                            targetH = Math.max(0.45, ud.baseHeight * 2.5);
+                            if (ud.material) group.children.forEach((c) => { if (c.isMesh) c.material = ud.material; });
+                        } else {
+                            // Keep all non-hovered countries completely flat and cream
+                            targetH = 0.02;
+                            group.children.forEach((c) => { if (c.isMesh) c.material = flatCreamMat; });
+                        }
+                    } else {
+                        targetH = Math.max(0.02, ud.baseHeight * liftScale);
+                        if (ud.material) {
+                            const targetMat = liftScale <= 0.001 ? flatCreamMat : ud.material;
+                            group.children.forEach((c) => { if (c.isMesh) c.material = targetMat; });
+                        }
+                    }
+                    group.scale.y += (targetH - group.scale.y) * 0.16;
+                });
+            }
+
+            currentRotation.x += (targetRotation.x - currentRotation.x) * 0.1;
+            currentRotation.y += (targetRotation.y - currentRotation.y) * 0.1;
+            currentZoom += (targetZoom - currentZoom) * 0.1;
+
+            mapGroup.rotation.x = currentRotation.x;
+            mapGroup.rotation.y = currentRotation.y;
+            camera.position.z = currentZoom;
+
+            const targetOffsetY = document.body.classList.contains('ig-mode') ? -1.4 : 0.0;
+            mapGroup.position.y += (targetOffsetY - mapGroup.position.y) * 0.1;
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
