@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Violent Crimes by County in the United States</title>
+    <!-- Tailwind CSS for responsive UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js for 3D Rendering -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- D3 & TopoJSON for real US county boundaries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+    <!-- Google Fonts: EB Garamond for a classic 19th-century science book feel -->
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8f5e6; /* Light cream paper color */
+            margin: 0;
+            overflow: hidden;
+            font-family: 'EB Garamond', Georgia, serif;
+            color: #2b2927;
+            user-select: none;
+            /* Layered paper grain and faint sketchbook fibers */
+            background-image:
+                radial-gradient(rgba(160, 150, 125, 0.22) 0.6px, transparent 0.6px),
+                radial-gradient(rgba(120, 112, 95, 0.12) 0.5px, transparent 0.5px),
+                linear-gradient(to bottom right, rgba(255, 252, 240, 0.4), rgba(225, 218, 192, 0.35));
+            background-size: 18px 18px, 31px 31px, 100% 100%;
+            background-position: 0 0, 9px 13px, 0 0;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        /* Hand-drawn style UI elements */
+        .sketch-panel {
+            background: rgba(248, 245, 230, 0.88);
+            border: 2px solid #2b2927;
+            border-radius: 12px 15px 11px 14px / 14px 11px 15px 12px;
+            box-shadow: 4px 4px 0px rgba(43, 41, 39, 0.15);
+            backdrop-filter: blur(4px);
+        }
+
+        .sketch-btn {
+            background: #f8f5e6;
+            border: 2px solid #2b2927;
+            border-radius: 8px 10px 7px 9px / 9px 7px 10px 8px;
+            transition: all 0.15s ease;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .sketch-btn:hover {
+            background: #ebe5ce;
+            transform: translate(-1px, -1px);
+            box-shadow: 2px 2px 0px #2b2927;
+        }
+
+        /* Custom Slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            width: 100%;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            height: 4px;
+            background: #2b2927;
+            border-radius: 2px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #f8f5e6;
+            border: 2px solid #2b2927;
+            margin-top: -7px;
+            cursor: pointer;
+        }
+
+        /* Floating Tooltip */
+        #tooltip {
+            position: absolute;
+            pointer-events: none;
+            display: none;
+            z-index: 20;
+            max-width: 220px;
+            transition: opacity 0.12s ease;
+        }
+
+        /* Instagram 9:16 Portrait Stage */
+        body.ig-mode {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #2b2927;
+            background-image: none;
+        }
+
+        #app-stage {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background-color: #f8f5e6;
+            background-image:
+                radial-gradient(rgba(160, 150, 125, 0.22) 0.6px, transparent 0.6px),
+                radial-gradient(rgba(120, 112, 95, 0.12) 0.5px, transparent 0.5px),
+                linear-gradient(to bottom right, rgba(255, 252, 240, 0.4), rgba(225, 218, 192, 0.35));
+            background-size: 18px 18px, 31px 31px, 100% 100%;
+            background-position: 0 0, 9px 13px, 0 0;
+            transition: width 0.25s ease, height 0.25s ease;
+        }
+
+        body.ig-mode #app-stage {
+            height: 96vh;
+            width: calc(96vh * 9 / 16);
+            max-width: 100vw;
+            max-height: calc(100vw * 16 / 9);
+            border: 3px solid #2b2927;
+            border-radius: 18px;
+            box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+        }
+
+        /* Keep header & legend neatly stacked inside Instagram safe zones */
+        body.ig-mode #header-overlay {
+            top: 2rem;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            width: 88%;
+        }
+
+        body.ig-mode #legend-overlay {
+            display: none;
+        }
+
+        body.ig-mode #controls-panel {
+            bottom: 1.5rem;
+            width: 90%;
+            padding: 0.75rem 0.9rem;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        /* Auto-hide controls panel when not hovered */
+        #controls-panel {
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+
+        #controls-panel:hover,
+        #controls-panel:focus-within {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="relative w-screen h-screen">
+<div id="app-stage">
+
+    <!-- Header Overlay -->
+    <div id="header-overlay" class="absolute top-4 left-1/2 -translate-x-1/2 md:top-6 z-10 pointer-events-none text-center w-[92%] max-w-2xl">
+        <h1 class="text-2xl md:text-4xl font-normal tracking-[0.08em] text-[#2b2927]" style="font-variant: small-caps;">Violent Crimes by County in the United States</h1>
+        <p class="text-sm md:text-base italic opacity-85 leading-snug mt-1">2025 violent crimes per capita.</p>
+    </div>
+
+    <!-- Floating Hover Tooltip -->
+    <div id="tooltip" class="sketch-panel px-3 py-2 text-sm shadow-md">
+        <div id="tt-name" class="font-bold text-base leading-tight">County</div>
+        <div id="tt-city" class="text-xs italic opacity-80 leading-tight mt-0.5">Largest city: —</div>
+        <div id="tt-total" class="text-sm font-bold mt-1">0 violent crimes (2025)</div>
+        <div id="tt-rate" class="text-xs opacity-85">Rate: 0 per 100k residents</div>
+    </div>
+
+    <!-- Main 3D Canvas Container -->
+    <div id="canvas-container" class="w-full h-full"></div>
+
+    <!-- Data Source Attribution (Bottom Left) -->
+    <div id="source-note" class="absolute bottom-3 left-4 z-10 pointer-events-none text-[11px] italic opacity-70 text-[#2b2927] max-w-[240px] leading-snug hidden sm:block">
+        Source: U.S. Census Bureau boundaries via <span class="not-italic">us-atlas</span> (1:10m TopoJSON). Crime figures are illustrative 2025 estimates derived from state-level baselines.
+    </div>
+
+    <!-- Controls Panel -->
+    <div id="controls-panel" class="absolute bottom-4 left-1/2 -translate-x-1/2 w-[92%] max-w-3xl z-10 sketch-panel p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-2 w-full sm:w-52">
+            <input type="text" id="county-search" list="county-list" placeholder="Search county..." autocomplete="off"
+                class="w-full px-2.5 py-1 text-sm bg-[#fcfaf2] border-2 border-[#2b2927] rounded-md italic focus:outline-none">
+            <datalist id="county-list"></datalist>
+            <button id="btn-clear-search" class="sketch-btn px-2 py-1 text-xs" title="Clear county">×</button>
+        </div>
+        <div class="flex items-center gap-3 w-full sm:w-1/3">
+            <label for="lift-slider" class="text-sm font-bold whitespace-nowrap">Lift Scale:</label>
+            <input type="range" id="lift-slider" min="0" max="2.5" step="0.05" value="0">
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto justify-center flex-wrap">
+            <button id="btn-play" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Play 15s</button>
+            <button id="btn-ig" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">IG 9:16</button>
+            <button id="btn-reset" class="sketch-btn px-3 py-1 text-sm whitespace-nowrap">Reset View</button>
+        </div>
+        <div class="text-[11px] italic opacity-75 text-center sm:text-right w-full sm:w-auto">
+            *Illustrative 2025 estimates
+        </div>
+    </div>
+</div>
+
+    <script>
+        // --- Global Variables ---
+        let scene, camera, renderer, mapGroup;
+        let raycaster, mouse;
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let targetRotation = { x: 0.62, y: 0.0 };
+        let currentRotation = { x: 0.62, y: 0.0 };
+        let targetZoom = 17.5;
+        let currentZoom = 17.5;
+        let liftScale = 0;
+        // 15-second play view animation state (10s rise + 5s west-to-east wave)
+        let isPlaying = false;
+        let playStartTime = 0;
+        const playRiseDuration = 10000; // 10 seconds rise in ms
+        const playDuration = 15000; // 15 seconds total in ms
+
+        const stateMeshes = [];
+        const stateGroups = [];
+        let matCache = {};
+        let hoveredMesh = null;
+        let hoveredGroup = null;
+        let hoveredCenter = null; // 2D (x, z) center of the currently hovered county
+        let selectedGroups = new Set(); // Currently searched/typed county groups
+        // Unlit material matching the exact #f8f5e6 cream background when flat
+        const flatCreamMat = new THREE.MeshBasicMaterial({ color: 0xf8f5e6 });
+        const playCreamColor = new THREE.Color(0xf8f5e6);
+        // Highlighted dark graphite material for the single hovered county
+        const hoveredDarkMat = new THREE.MeshStandardMaterial({
+            color: 0x2b2927,
+            roughness: 0.9,
+            metalness: 0.05
+        });
+        // Medium-dark shaded material for adjacent "bulb" counties
+        const bulbMidMat = new THREE.MeshStandardMaterial({
+            color: 0x6f695f,
+            roughness: 0.95,
+            metalness: 0.02
+        });
+        const bulbOuterMat = new THREE.MeshStandardMaterial({
+            color: 0xb8b09c,
+            roughness: 0.95,
+            metalness: 0.0
+        });
+
+        // Illustrative 2025 state-level violent crime baseline data (total incidents & rate per 100k)
+        const statesData = [
+            { name: "Alabama", code: "AL", total: 22900, rate: 453 },
+            { name: "Alaska", code: "AK", total: 5500, rate: 750 },
+            { name: "Arizona", code: "AZ", total: 31500, rate: 425 },
+            { name: "Arkansas", code: "AR", total: 19600, rate: 640 },
+            { name: "California", code: "CA", total: 195000, rate: 499 },
+            { name: "Colorado", code: "CO", total: 28800, rate: 490 },
+            { name: "Connecticut", code: "CT", total: 5400, rate: 150 },
+            { name: "Delaware", code: "DE", total: 3900, rate: 382 },
+            { name: "Florida", code: "FL", total: 58500, rate: 259 },
+            { name: "Georgia", code: "GA", total: 40200, rate: 365 },
+            { name: "Hawaii", code: "HI", total: 3700, rate: 258 },
+            { name: "Idaho", code: "ID", total: 4700, rate: 240 },
+            { name: "Illinois", code: "IL", total: 36200, rate: 288 },
+            { name: "Indiana", code: "IN", total: 20900, rate: 305 },
+            { name: "Iowa", code: "IA", total: 9100, rate: 284 },
+            { name: "Kansas", code: "KS", total: 12100, rate: 412 },
+            { name: "Kentucky", code: "KY", total: 9700, rate: 215 },
+            { name: "Louisiana", code: "LA", total: 28900, rate: 628 },
+            { name: "Maine", code: "ME", total: 1450, rate: 105 },
+            { name: "Maryland", code: "MD", total: 24500, rate: 398 },
+            { name: "Massachusetts", code: "MA", total: 22400, rate: 320 },
+            { name: "Michigan", code: "MI", total: 46100, rate: 460 },
+            { name: "Minnesota", code: "MN", total: 16100, rate: 281 },
+            { name: "Mississippi", code: "MS", total: 7200, rate: 245 },
+            { name: "Missouri", code: "MO", total: 30100, rate: 488 },
+            { name: "Montana", code: "MT", total: 4700, rate: 416 },
+            { name: "Nebraska", code: "NE", total: 5500, rate: 280 },
+            { name: "Nevada", code: "NV", total: 14600, rate: 455 },
+            { name: "New Hampshire", code: "NH", total: 1750, rate: 125 },
+            { name: "New Jersey", code: "NJ", total: 18800, rate: 203 },
+            { name: "New Mexico", code: "NM", total: 16400, rate: 775 },
+            { name: "New York", code: "NY", total: 84200, rate: 429 },
+            { name: "North Carolina", code: "NC", total: 43200, rate: 400 },
+            { name: "North Dakota", code: "ND", total: 2180, rate: 279 },
+            { name: "Ohio", code: "OH", total: 34500, rate: 293 },
+            { name: "Oklahoma", code: "OK", total: 17000, rate: 420 },
+            { name: "Oregon", code: "OR", total: 14500, rate: 342 },
+            { name: "Pennsylvania", code: "PA", total: 36300, rate: 280 },
+            { name: "Rhode Island", code: "RI", total: 1880, rate: 172 },
+            { name: "South Carolina", code: "SC", total: 26300, rate: 492 },
+            { name: "South Dakota", code: "SD", total: 3450, rate: 376 },
+            { name: "Tennessee", code: "TN", total: 43800, rate: 620 },
+            { name: "Texas", code: "TX", total: 129500, rate: 428 },
+            { name: "Utah", code: "UT", total: 8200, rate: 241 },
+            { name: "Vermont", code: "VT", total: 1420, rate: 220 },
+            { name: "Virginia", code: "VA", total: 20400, rate: 234 },
+            { name: "Washington", code: "WA", total: 29200, rate: 374 },
+            { name: "West Virginia", code: "WV", total: 4900, rate: 277 },
+            { name: "Wisconsin", code: "WI", total: 17500, rate: 297 },
+            { name: "Wyoming", code: "WY", total: 1150, rate: 197 }
+        ];
+
+        // Procedural graphite cross-hatching texture generator
+        function createPencilTexture(density = 0.5) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // Exact #f8f5e6 cream background at density 0, darkening much more deeply toward charcoal at density 1
+            const curve = Math.pow(density, 0.85);
+            const r = Math.round(248 - curve * 198);
+            const g = Math.round(245 - curve * 199);
+            const b = Math.round(230 - curve * 190);
+            ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+            ctx.fillRect(0, 0, 512, 512);
+
+            const step = Math.max(2.2, 8 - density * 5.5);
+            if (density > 0.02) {
+                for (let i = -512; i < 1024; i += step) {
+                    const alpha = (0.05 + density * 0.28 + Math.random() * 0.08) * Math.min(1, density * 4);
+                    ctx.strokeStyle = `rgba(30, 28, 26, ${alpha})`;
+                    ctx.lineWidth = 0.6 + Math.random() * 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(i + (Math.random() - 0.5) * 4, 0);
+                    ctx.quadraticCurveTo(i + 256 + (Math.random() - 0.5) * 6, 256, i + 512 + (Math.random() - 0.5) * 4, 512);
+                    ctx.stroke();
+                }
+            }
+
+            if (density > 0.25) {
+                const crossStep = Math.max(3.2, 14 - density * 10);
+                for (let i = -512; i < 1024; i += crossStep) {
+                    ctx.strokeStyle = `rgba(25, 23, 21, ${0.06 + density * 0.24})`;
+                    ctx.lineWidth = 0.5 + Math.random() * 0.9;
+                    ctx.beginPath();
+                    ctx.moveTo(i + 512, 0);
+                    ctx.lineTo(i + (Math.random() - 0.5) * 5, 512);
+                    ctx.stroke();
+                }
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        // Creates jittered hand-drawn ink outlines for county polygons
+        function createSketchyOutline(geometry, thresholdAngle = 35, opacity = 0.72, passes = 1) {
+            const group = new THREE.Group();
+            const baseEdges = new THREE.EdgesGeometry(geometry, thresholdAngle);
+            const positions = baseEdges.attributes.position.array;
+
+            for (let pass = 0; pass < passes; pass++) {
+                const jitteredPositions = new Float32Array(positions.length);
+                const jitterAmount = pass === 0 ? 0.012 : 0.024;
+
+                for (let i = 0; i < positions.length; i += 3) {
+                    jitteredPositions[i] = positions[i] + (Math.random() - 0.5) * jitterAmount;
+                    jitteredPositions[i + 1] = positions[i + 1] + (Math.random() - 0.5) * jitterAmount;
+                    jitteredPositions[i + 2] = positions[i + 2] + (Math.random() - 0.5) * jitterAmount;
+                }
+
+                const lineGeo = new THREE.BufferGeometry();
+                lineGeo.setAttribute('position', new THREE.BufferAttribute(jitteredPositions, 3));
+
+                const lineMat = new THREE.LineBasicMaterial({
+                    color: 0x2b2927,
+                    transparent: true,
+                    opacity: pass === 0 ? opacity : opacity * 0.45
+                });
+
+                group.add(new THREE.LineSegments(lineGeo, lineMat));
+            }
+            return group;
+        }
+
+        // --- Initialization ---
+        function init() {
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth || window.innerWidth;
+            const h = container.clientHeight || window.innerHeight;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf8f5e6);
+
+            camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+            camera.position.z = currentZoom;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // Soft sketchbook lighting (tinted cream so flat/low-crime counties never blow out to pure white)
+            const ambientLight = new THREE.AmbientLight(0xf8f5e6, 0.85);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xf8f5e6, 0.45);
+            dirLight.position.set(8, 14, 10);
+            scene.add(dirLight);
+
+            const fillLight = new THREE.DirectionalLight(0xd9d2be, 0.25);
+            fillLight.position.set(-8, 6, -6);
+            scene.add(fillLight);
+
+            mapGroup = new THREE.Group();
+            scene.add(mapGroup);
+
+            buildBaseMap();
+            buildStates();
+            setupEvents();
+            animate();
+        }
+
+        // Draws a subtle grid + North arrow (no solid paper base sheet)
+        function buildBaseMap() {
+            const gridHelper = new THREE.GridHelper(14, 14, 0x2b2927, 0x2b2927);
+            gridHelper.position.set(0.35, 0.002, 0.1);
+            gridHelper.material.opacity = 0.05;
+            gridHelper.material.transparent = true;
+            mapGroup.add(gridHelper);
+
+            // Simple sketched North Arrow in the bottom-right ocean area
+            const arrowPts = [
+                new THREE.Vector3(6.4, 0.03, 3.6),
+                new THREE.Vector3(6.4, 0.03, 2.5),
+                new THREE.Vector3(6.15, 0.03, 2.85),
+                new THREE.Vector3(6.4, 0.03, 2.5),
+                new THREE.Vector3(6.65, 0.03, 2.85)
+            ];
+            const arrowGeo = new THREE.BufferGeometry().setFromPoints(arrowPts);
+            mapGroup.add(new THREE.Line(arrowGeo, new THREE.LineBasicMaterial({ color: 0x2b2927, opacity: 0.65, transparent: true })));
+        }
+
+        function updateLift() {
+            const isFlat = liftScale <= 0.001;
+            stateGroups.forEach((group) => {
+                const ud = group.userData;
+                if (ud && ud.baseHeight !== undefined) {
+                    group.scale.y = Math.max(0.02, ud.baseHeight * liftScale);
+
+                    if (ud.material) {
+                        const targetMat = isFlat ? flatCreamMat : ud.material;
+                        group.children.forEach((c) => {
+                            if (c.isMesh) c.material = targetMat;
+                        });
+                        // Keep bars fully opaque (no transparency)
+                        ud.material.opacity = 1;
+                    }
+                }
+            });
+        }
+
+        // Builds each county as a lifted, cross-hatched 3D prism extruded from real US county boundaries
+        async function buildStates() {
+            const maxRate = 800;
+
+            // Map 2-digit FIPS state code to state data so each county inherits a realistic baseline
+            const fipsToCode = {
+                "01":"AL","02":"AK","04":"AZ","05":"AR","06":"CA","08":"CO","09":"CT","10":"DE","12":"FL","13":"GA",
+                "15":"HI","16":"ID","17":"IL","18":"IN","19":"IA","20":"KS","21":"KY","22":"LA","23":"ME","24":"MD",
+                "25":"MA","26":"MI","27":"MN","28":"MS","29":"MO","30":"MT","31":"NE","32":"NV","33":"NH","34":"NJ",
+                "35":"NM","36":"NY","37":"NC","38":"ND","39":"OH","40":"OK","41":"OR","42":"PA","44":"RI","45":"SC",
+                "46":"SD","47":"TN","48":"TX","49":"UT","50":"VT","51":"VA","53":"WA","54":"WV","55":"WI","56":"WY"
+            };
+            const dataByCode = {};
+            statesData.forEach((s) => { dataByCode[s.code] = s; });
+
+            // Deterministic pseudo-random helper seeded by county FIPS ID
+            function seededRand(seedStr) {
+                let h = 2166136261 >>> 0;
+                for (let i = 0; i < seedStr.length; i++) {
+                    h ^= seedStr.charCodeAt(i);
+                    h = Math.imul(h, 16777619);
+                }
+                return ((h >>> 0) % 10000) / 10000;
+            }
+
+            // Cache pencil textures by density bucket for smooth performance across 3,000+ counties
+            const textureCache = {};
+            function getTexture(density) {
+                const bucket = Math.round(density * 10);
+                if (!textureCache[bucket]) {
+                    const tex = createPencilTexture(bucket / 10);
+                    tex.repeat.set(0.35, 0.35);
+                    textureCache[bucket] = tex;
+                }
+                return textureCache[bucket];
+            }
+
+            try {
+                // Fetch real 1:10m US county boundaries (TopoJSON)
+                const res = await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json');
+                const us = await res.json();
+                const geojson = topojson.feature(us, us.objects.counties);
+
+                // Keep only the contiguous (continental) United States by excluding Alaska (02) and Hawaii (15)
+                const continentalFeatures = geojson.features.filter((feature) => {
+                    const fips = String(feature.id || '').padStart(5, '0');
+                    const stateFips = fips.slice(0, 2);
+                    return stateFips !== '02' && stateFips !== '15' && fipsToCode[stateFips];
+                });
+                const continentalGeojson = {
+                    type: 'FeatureCollection',
+                    features: continentalFeatures
+                };
+
+                // Project Albers USA into a 14 x 8.5 coordinate space centered at (0, 0)
+                const projection = d3.geoAlbersUsa().fitSize([14, 8.5], continentalGeojson);
+
+                // Helper to convert a GeoJSON polygon ring into a Three.js extruded county mesh
+                const addPolygon = (ring, countyGroup, countyData, mat) => {
+                    const shape = new THREE.Shape();
+                    let valid = 0;
+                    for (let i = 0; i < ring.length; i++) {
+                        const pt = projection(ring[i]);
+                        if (!pt) continue;
+                        const x = pt[0] - 7;
+                        const y = -(pt[1] - 4.25);
+                        if (valid === 0) shape.moveTo(x, y);
+                        else shape.lineTo(x, y);
+                        valid++;
+                    }
+                    if (valid < 3) return;
+                    shape.closePath();
+
+                    const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+                        depth: 1,
+                        bevelEnabled: false,
+                        curveSegments: 1
+                    });
+                    extrudeGeo.rotateX(-Math.PI / 2);
+
+                    const mesh = new THREE.Mesh(extrudeGeo, mat);
+                    mesh.userData = countyData;
+                    countyGroup.add(mesh);
+
+                    // Single-pass jittered hand-drawn outline per county to keep frame rates fast
+                    const outline = createSketchyOutline(extrudeGeo, 35, 0.72, 1);
+                    countyGroup.add(outline);
+
+                    stateMeshes.push(mesh);
+                };
+
+                // Group materials by density bucket (unlit MeshBasicMaterial so lighting NEVER makes a county lighter than #f8f5e6)
+                function getMat(density) {
+                    const bucket = Math.round(density * 20);
+                    if (!matCache[bucket]) {
+                        matCache[bucket] = new THREE.MeshBasicMaterial({
+                            color: 0xffffff,
+                            map: getTexture(bucket / 20),
+                            transparent: false,
+                            opacity: 1
+                        });
+                    }
+                    return matCache[bucket];
+                }
+
+                // Lookup for largest city in notable U.S. counties (keyed by 5-digit FIPS)
+                const largestCityByFips = {
+                    "06037": "Los Angeles", "17031": "Chicago", "48201": "Houston", "04013": "Phoenix",
+                    "42101": "Philadelphia", "48029": "San Antonio", "06073": "San Diego", "48113": "Dallas",
+                    "06085": "San Jose", "48453": "Austin", "12031": "Jacksonville", "48439": "Fort Worth",
+                    "39049": "Columbus", "37119": "Charlotte", "18097": "Indianapolis", "06075": "San Francisco",
+                    "53033": "Seattle", "08031": "Denver", "53063": "Spokane", "41051": "Portland",
+                    "41067": "Hillsboro", "41005": "Lake Oswego", "41039": "Eugene", "41017": "Bend",
+                    "36061": "New York City", "36047": "Brooklyn (NYC)", "36081": "Queens (NYC)",
+                    "36005": "Bronx (NYC)", "36085": "Staten Island (NYC)", "36029": "Buffalo",
+                    "25025": "Boston", "26163": "Detroit", "24510": "Baltimore", "27053": "Minneapolis",
+                    "29510": "St. Louis", "29095": "Kansas City", "32003": "Las Vegas", "13121": "Atlanta",
+                    "12086": "Miami", "12095": "Orlando", "12057": "Tampa", "47157": "Memphis",
+                    "47037": "Nashville", "22071": "New Orleans", "40109": "Oklahoma City", "55079": "Milwaukee",
+                    "35001": "Albuquerque", "04019": "Tucson", "06067": "Sacramento", "06059": "Anaheim",
+                    "06001": "Oakland", "49035": "Salt Lake City", "15003": "Honolulu", "02020": "Anchorage"
+                };
+
+                // First pass: compute uncapped county rates so the tallest bars aren't clipped to the same height
+                const preparedFeatures = [];
+                let actualMaxRate = 0;
+                let actualMinRate = Infinity;
+
+                continentalFeatures.forEach((feature) => {
+                    const fips = String(feature.id || '').padStart(5, '0');
+                    const stateFips = fips.slice(0, 2);
+                    const stateCode = fipsToCode[stateFips];
+                    const parentState = dataByCode[stateCode];
+                    if (!parentState || !feature.geometry) return;
+
+                    const r = seededRand(fips);
+                    const factor = 0.45 + Math.pow(r, 1.35) * 1.45;
+                    const rate = Math.round(Math.max(45, parentState.rate * factor));
+                    if (rate > actualMaxRate) actualMaxRate = rate;
+                    if (rate < actualMinRate) actualMinRate = rate;
+
+                    const approxTotal = Math.round(Math.max(40, (parentState.total / 60) * factor * (0.6 + r)));
+                    const countyName = (feature.properties && feature.properties.name)
+                        ? `${feature.properties.name} County, ${parentState.code}`
+                        : `County ${fips}, ${parentState.code}`;
+                    const largestCity = largestCityByFips[fips]
+                        || ((feature.properties && feature.properties.name) ? feature.properties.name : `County Seat`);
+
+                    preparedFeatures.push({
+                        feature,
+                        countyData: { name: countyName, city: largestCity, code: fips, total: approxTotal, rate }
+                    });
+                });
+
+                const scaleDenominator = actualMaxRate || maxRate;
+                const minRate = actualMinRate === Infinity ? 0 : actualMinRate;
+                const rateSpan = Math.max(1, scaleDenominator - minRate);
+
+                preparedFeatures.forEach(({ feature, countyData }) => {
+                    const { rate, total: approxTotal } = countyData;
+                    // Normalize density from minimum crime (0 -> exact #f8f5e6 background) to maximum (1 -> darkest graphite)
+                    const density = Math.max(0, Math.min(1, (rate - minRate) / rateSpan));
+                    const mat = getMat(density);
+
+                    const countyGroup = new THREE.Group();
+                    // Continuous height directly proportional to the actual uncapped county rate (scaled down)
+                    const baseHeight = (rate / scaleDenominator) * 2.0;
+                    countyGroup.userData = {
+                        baseHeight,
+                        total: approxTotal,
+                        rate,
+                        density,
+                        material: mat
+                    };
+                    countyGroup.scale.y = Math.max(0.02, baseHeight * liftScale);
+
+                    const geom = feature.geometry;
+                    const initialMat = liftScale <= 0.001 ? flatCreamMat : mat;
+                    if (geom.type === 'Polygon') {
+                        if (geom.coordinates[0]) addPolygon(geom.coordinates[0], countyGroup, countyData, initialMat);
+                    } else if (geom.type === 'MultiPolygon') {
+                        geom.coordinates.forEach((poly) => {
+                            if (poly[0]) addPolygon(poly[0], countyGroup, countyData, initialMat);
+                        });
+                    }
+
+                    // Store projected 2D center (x, z) for radial "bulb" falloff on hover
+                    const box = new THREE.Box3().setFromObject(countyGroup);
+                    if (!box.isEmpty()) {
+                        const c = new THREE.Vector3();
+                        box.getCenter(c);
+                        countyGroup.userData.cx = c.x;
+                        countyGroup.userData.cz = c.z;
+                    } else {
+                        countyGroup.userData.cx = 0;
+                        countyGroup.userData.cz = 0;
+                    }
+
+                    stateGroups.push(countyGroup);
+                    mapGroup.add(countyGroup);
+                });
+
+                // Populate autocomplete list for the county search input
+                const datalist = document.getElementById('county-list');
+                if (datalist) {
+                    const frag = document.createDocumentFragment();
+                    preparedFeatures.forEach(({ countyData }) => {
+                        const opt = document.createElement('option');
+                        opt.value = countyData.name;
+                        frag.appendChild(opt);
+                    });
+                    datalist.appendChild(frag);
+                }
+            } catch (err) {
+                console.error('Failed to load US county boundaries:', err);
+            }
+        }
+
+        // Smooth easing helper for the 10-second play animation
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        // Resets all counties to flat/cream and starts the 10-second animation
+        function startPlayView() {
+            isPlaying = true;
+            playStartTime = performance.now();
+            liftScale = 0;
+            document.getElementById('lift-slider').value = '0';
+            document.getElementById('btn-play').textContent = 'Playing...';
+            // Start at the exact same view as Reset View
+            const isIg = document.body.classList.contains('ig-mode');
+            targetRotation = { x: 0.62, y: 0.0 };
+            targetZoom = isIg ? 40 : 17.5;
+
+            stateGroups.forEach((group) => {
+                const ud = group.userData;
+                group.scale.y = 0.02;
+                // Give each county a dedicated unlit material for silky-smooth continuous color interpolation
+                if (!ud.playMat) {
+                    const curve = Math.pow(ud.density || 0, 0.85);
+                    ud.targetColor = new THREE.Color(
+                        (248 - curve * 198) / 255,
+                        (245 - curve * 199) / 255,
+                        (230 - curve * 190) / 255
+                    );
+                    ud.playMat = new THREE.MeshBasicMaterial({
+                        color: 0xf8f5e6,
+                        transparent: false,
+                        opacity: 1
+                    });
+                }
+                ud.playMat.color.copy(playCreamColor);
+                group.children.forEach((c) => {
+                    if (c.isMesh) {
+                        c.material = ud.playMat;
+                    }
+                });
+            });
+        }
+
+        // --- Events & Interaction ---
+        function setupEvents() {
+            const dom = renderer.domElement;
+            const container = document.getElementById('canvas-container');
+
+            const handleResize = () => {
+                const w = container.clientWidth || window.innerWidth;
+                const h = container.clientHeight || window.innerHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            };
+
+            document.getElementById('lift-slider').addEventListener('input', (e) => {
+                isPlaying = false;
+                document.getElementById('btn-play').textContent = 'Play 15s';
+                liftScale = parseFloat(e.target.value);
+                updateLift();
+            });
+
+            document.getElementById('btn-play').addEventListener('click', () => {
+                startPlayView();
+            });
+
+            // Press Spacebar to start the 15s play animation (when not typing in search)
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && document.activeElement.id !== 'county-search') {
+                    e.preventDefault();
+                    startPlayView();
+                }
+            });
+
+            document.getElementById('btn-ig').addEventListener('click', (e) => {
+                document.body.classList.toggle('ig-mode');
+                const isIg = document.body.classList.contains('ig-mode');
+                e.target.textContent = isIg ? 'Full View' : 'IG 9:16';
+                // Pull camera further back so the whole US map fits inside the narrow 9:16 frame
+                targetZoom = isIg ? 40 : 17.5;
+                setTimeout(handleResize, 260);
+            });
+
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                isPlaying = false;
+                document.getElementById('btn-play').textContent = 'Play 15s';
+                targetRotation = { x: 0.62, y: 0.0 };
+                targetZoom = document.body.classList.contains('ig-mode') ? 40 : 17.5;
+                liftScale = 0;
+                selectedGroups.clear();
+                document.getElementById('county-search').value = '';
+                document.getElementById('lift-slider').value = '0';
+                updateLift();
+            });
+
+            // County search: extend matching county bar(s), including all repeats
+            const searchInput = document.getElementById('county-search');
+            const applyCountySearch = () => {
+                const q = searchInput.value.trim().toLowerCase();
+                selectedGroups.clear();
+                if (!q) {
+                    return;
+                }
+                let exactMatch = null;
+                const partialMatches = new Set();
+                for (let i = 0; i < stateMeshes.length; i++) {
+                    const name = (stateMeshes[i].userData && stateMeshes[i].userData.name || '').toLowerCase();
+                    if (name === q) {
+                        exactMatch = stateMeshes[i].parent;
+                        break;
+                    }
+                    if (name.includes(q)) {
+                        partialMatches.add(stateMeshes[i].parent);
+                    }
+                }
+                if (exactMatch) {
+                    selectedGroups.add(exactMatch);
+                } else {
+                    partialMatches.forEach((g) => selectedGroups.add(g));
+                }
+                if (selectedGroups.size > 0) {
+                    isPlaying = false;
+                    document.getElementById('btn-play').textContent = 'Play 15s';
+                }
+            };
+            searchInput.addEventListener('input', applyCountySearch);
+            searchInput.addEventListener('change', applyCountySearch);
+
+            document.getElementById('btn-clear-search').addEventListener('click', () => {
+                searchInput.value = '';
+                selectedGroups.clear();
+            });
+
+            const startDrag = (x, y) => {
+                isDragging = true;
+                previousMousePosition = { x, y };
+            };
+
+            const moveDrag = (x, y) => {
+                const rect = dom.getBoundingClientRect();
+                mouse.x = ((x - rect.left) / rect.width) * 2 - 1;
+                mouse.y = -((y - rect.top) / rect.height) * 2 + 1;
+
+                if (!isDragging) return;
+                const dx = x - previousMousePosition.x;
+                const dy = y - previousMousePosition.y;
+
+                targetRotation.y += dx * 0.007;
+                targetRotation.x += dy * 0.007;
+                targetRotation.x = Math.max(0.15, Math.min(Math.PI / 2 - 0.05, targetRotation.x));
+                previousMousePosition = { x, y };
+            };
+
+            const endDrag = () => { isDragging = false; };
+
+            dom.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+            window.addEventListener('mousemove', (e) => {
+                moveDrag(e.clientX, e.clientY);
+                updateTooltip(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', endDrag);
+
+            // Touch support
+            dom.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: true });
+            dom.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1) {
+                    moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                    updateTooltip(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', endDrag);
+
+            // Zoom
+            dom.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                targetZoom += e.deltaY * 0.008;
+                targetZoom = Math.max(7.5, Math.min(48, targetZoom));
+            }, { passive: false });
+
+            // Resize
+            window.addEventListener('resize', handleResize);
+        }
+
+        function updateTooltip(clientX, clientY) {
+            const tooltip = document.getElementById('tooltip');
+            const rect = document.getElementById('app-stage').getBoundingClientRect();
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(stateMeshes);
+
+            if (intersects.length > 0 && !isDragging) {
+                const hit = intersects[0].object;
+                const d = hit.userData;
+
+                if (hoveredMesh && hoveredMesh !== hit) {
+                    if (hoveredMesh.material && hoveredMesh.material.emissive) {
+                        hoveredMesh.material.emissive.setHex(0x000000);
+                    }
+                    // Restore previous hovered county's shared bucket material
+                    if (hoveredGroup && hoveredGroup.userData && hoveredGroup.userData.material) {
+                        hoveredGroup.children.forEach((c) => {
+                            if (c.isMesh) c.material = hoveredGroup.userData.material;
+                        });
+                    }
+                }
+                hoveredMesh = hit;
+                hoveredGroup = hit.parent;
+                hoveredCenter = {
+                    x: hoveredGroup.userData.cx || 0,
+                    z: hoveredGroup.userData.cz || 0
+                };
+                // Keep the hovered county's lift-scale graphite material
+                if (hoveredGroup.userData && hoveredGroup.userData.material) {
+                    hoveredGroup.children.forEach((c) => {
+                        if (c.isMesh) c.material = hoveredGroup.userData.material;
+                    });
+                }
+
+                document.getElementById('tt-name').textContent = d.name;
+                document.getElementById('tt-city').textContent = `Largest city: ${d.city}`;
+                document.getElementById('tt-total').textContent = `${d.total.toLocaleString()} violent crimes (2025)`;
+                document.getElementById('tt-rate').textContent = `Rate: ${d.rate} per 100k residents`;
+
+                // Position tooltip cleanly off to the side so it doesn't cover the hovered bar
+                tooltip.style.display = 'block';
+                const relX = clientX - rect.left;
+                const relY = clientY - rect.top;
+                const ttW = tooltip.offsetWidth || 200;
+                const ttH = tooltip.offsetHeight || 72;
+                const offsetX = 28;
+                const offsetY = 24;
+
+                let leftPos = relX + offsetX;
+                let topPos = relY - ttH - offsetY;
+
+                // Flip horizontally if too close to the right edge
+                if (leftPos + ttW > rect.width - 12) {
+                    leftPos = relX - ttW - offsetX;
+                }
+                // Flip vertically below cursor if too close to the top edge
+                if (topPos < 12) {
+                    topPos = relY + offsetY;
+                }
+
+                // Final safety clamp inside the stage
+                leftPos = Math.max(12, Math.min(rect.width - ttW - 12, leftPos));
+                topPos = Math.max(12, Math.min(rect.height - ttH - 12, topPos));
+
+                tooltip.style.left = `${leftPos}px`;
+                tooltip.style.top = `${topPos}px`;
+            } else {
+                if (hoveredMesh) {
+                    if (hoveredMesh.material && hoveredMesh.material.emissive) {
+                        hoveredMesh.material.emissive.setHex(0x000000);
+                    }
+                    // Restore hovered county's shared bucket material
+                    if (hoveredGroup && hoveredGroup.userData && hoveredGroup.userData.material) {
+                        hoveredGroup.children.forEach((c) => {
+                            if (c.isMesh) c.material = hoveredGroup.userData.material;
+                        });
+                    }
+                    hoveredMesh = null;
+                    hoveredGroup = null;
+                    hoveredCenter = null;
+                }
+                tooltip.style.display = 'none';
+            }
+        }
+
+        // --- Animation Loop ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (isPlaying) {
+                const elapsed = performance.now() - playStartTime;
+                const rawTotalT = Math.min(1, elapsed / playDuration);
+                const rawT = Math.min(1, elapsed / playRiseDuration);
+                const t = easeInOutCubic(rawT);
+                const targetLift = 2.5; // Full lift scale by the end of the 10s rise
+
+                // Update the lift slider visually during the 10s rise
+                if (elapsed <= playRiseDuration) {
+                    liftScale = targetLift * t;
+                    document.getElementById('lift-slider').value = liftScale.toFixed(2);
+                }
+
+                // Gently rock the camera back during the 10s rise to show 3D dimension
+                if (elapsed <= playRiseDuration) {
+                    targetRotation.x = 0.62 - (0.62 - 0.52) * t;
+                    targetRotation.y = 0.0 - 0.18 * t;
+                }
+
+                // West-to-east wave progress during the final 5 seconds:
+                // 10.0s–10.7s: quick drop all the way down to zero
+                // 10.7s–15.0s: dramatic tall wave sweeping from west to east
+                const isPostRise = elapsed > playRiseDuration;
+                const dropDuration = 700; // 0.7s quick drop to zero
+                const postElapsed = Math.max(0, elapsed - playRiseDuration);
+                const isDropPhase = isPostRise && postElapsed < dropDuration;
+                const isWavePhase = isPostRise && postElapsed >= dropDuration;
+
+                const dropT = isDropPhase ? easeInOutCubic(postElapsed / dropDuration) : 1;
+                const waveDuration = playDuration - playRiseDuration - dropDuration;
+                const waveT = isWavePhase ? Math.min(1, (postElapsed - dropDuration) / waveDuration) : 0;
+                const waveCenterX = -8.5 + waveT * 17.0; // Sweeps cleanly across west (-8.5) to east (+8.5)
+                const waveWidth = 1.65; // Tighter crest for a punchier wave
+
+                // Slowly raise and continuously darken each county, drop to zero, then sweep wave
+                stateGroups.forEach((group) => {
+                    const ud = group.userData;
+                    const finalH = Math.max(0.12, ud.baseHeight * targetLift);
+                    let curH = 0.02 + (finalH - 0.02) * t;
+                    let colorT = t;
+
+                    if (isDropPhase) {
+                        // Quickly drop all bars all the way down to flat cream
+                        curH = finalH * (1 - dropT) + 0.02 * dropT;
+                        colorT = 1 - dropT;
+                    } else if (isWavePhase) {
+                        // Start from zero and surge upward dramatically as the wave passes
+                        const distX = (ud.cx || 0) - waveCenterX;
+                        const waveFactor = Math.exp(-(distX * distX) / (2 * waveWidth * waveWidth));
+                        const dramaticPeak = 0.85 + ud.baseHeight * 2.15;
+                        curH = 0.02 + waveFactor * dramaticPeak;
+                        colorT = Math.min(1, waveFactor * 1.15);
+                    }
+                    group.scale.y = curH;
+
+                    if (ud.playMat && ud.targetColor) {
+                        const curve = Math.pow((ud.density || 0) * colorT, 0.85);
+                        ud.playMat.color.setRGB(
+                            (248 - curve * 198) / 255,
+                            (245 - curve * 199) / 255,
+                            (230 - curve * 190) / 255
+                        );
+                    }
+                });
+
+                if (rawTotalT >= 1) {
+                    isPlaying = false;
+                    document.getElementById('btn-play').textContent = 'Play 15s';
+                    stateGroups.forEach((group) => {
+                        const ud = group.userData;
+                        if (ud && ud.material) {
+                            group.children.forEach((c) => {
+                                if (c.isMesh) c.material = ud.material;
+                            });
+                        }
+                    });
+                }
+            } else {
+                // Smoothly create a radial "bulb" around the hovered county
+                const isHovering = !!hoveredGroup && !!hoveredCenter;
+                const bulbRadius = 0.85; // Tighter bulb radius (about half of previous)
+
+                stateGroups.forEach((group) => {
+                    const ud = group.userData;
+                    if (!ud || ud.baseHeight === undefined) return;
+
+                    let targetH;
+                    if (selectedGroups.size > 0) {
+                        // When a county is typed/selected, extend all matching bars
+                        if (selectedGroups.has(group)) {
+                            targetH = Math.max(0.55, ud.baseHeight * Math.max(liftScale, 1.35));
+                            if (ud.material) {
+                                group.children.forEach((c) => {
+                                    if (c.isMesh) c.material = ud.material;
+                                });
+                            }
+                        } else {
+                            targetH = 0.02;
+                            group.children.forEach((c) => {
+                                if (c.isMesh) c.material = flatCreamMat;
+                            });
+                        }
+                    } else if (isHovering) {
+                        const isTarget = group === hoveredGroup;
+                        if (isTarget) {
+                            targetH = Math.max(0.45, ud.baseHeight * Math.max(liftScale, 1.35));
+                            if (ud.material) {
+                                group.children.forEach((c) => {
+                                    if (c.isMesh) c.material = ud.material;
+                                });
+                            }
+                        } else {
+                            const dx = (ud.cx || 0) - hoveredCenter.x;
+                            const dz = (ud.cz || 0) - hoveredCenter.z;
+                            const dist = Math.sqrt(dx * dx + dz * dz);
+
+                            if (dist < bulbRadius) {
+                                // Smooth cosine dome falloff so neighbors form a bulb shape
+                                const norm = dist / bulbRadius;
+                                const falloff = Math.pow(Math.cos(norm * Math.PI * 0.5), 1.4);
+                                const peakH = Math.max(0.32, ud.baseHeight * Math.max(liftScale, 1.25));
+                                targetH = Math.max(0.02, peakH * falloff);
+
+                                const neighborMat = (falloff > 0.2 && ud.material) ? ud.material : flatCreamMat;
+                                group.children.forEach((c) => {
+                                    if (c.isMesh) c.material = neighborMat;
+                                });
+                            } else {
+                                targetH = 0.02;
+                                group.children.forEach((c) => {
+                                    if (c.isMesh) c.material = flatCreamMat;
+                                });
+                            }
+                        }
+                    } else {
+                        targetH = Math.max(0.02, ud.baseHeight * liftScale);
+                        if (ud.material) {
+                            const targetMat = liftScale <= 0.001 ? flatCreamMat : ud.material;
+                            group.children.forEach((c) => {
+                                if (c.isMesh) c.material = targetMat;
+                            });
+                            ud.material.opacity = 1;
+                        }
+                    }
+
+                    group.scale.y += (targetH - group.scale.y) * 0.16;
+                });
+            }
+
+            currentRotation.x += (targetRotation.x - currentRotation.x) * 0.1;
+            currentRotation.y += (targetRotation.y - currentRotation.y) * 0.1;
+            currentZoom += (targetZoom - currentZoom) * 0.1;
+
+            mapGroup.rotation.x = currentRotation.x;
+            mapGroup.rotation.y = currentRotation.y;
+            camera.position.z = currentZoom;
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
