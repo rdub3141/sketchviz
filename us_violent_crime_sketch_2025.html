@@ -88,7 +88,8 @@
             pointer-events: none;
             display: none;
             z-index: 20;
-            transform: translate(-50%, -115%);
+            max-width: 220px;
+            transition: opacity 0.12s ease;
         }
 
         /* Instagram 9:16 Portrait Stage */
@@ -551,7 +552,7 @@
                             roughness: 0.95,
                             metalness: 0.0,
                             transparent: true,
-                            opacity: Math.min(1, liftScale / 1.15)
+                            opacity: Math.max(0, Math.min(1, liftScale / 1.15))
                         });
                     }
                     return matCache[bucket];
@@ -592,7 +593,7 @@
                         density,
                         material: mat
                     };
-                    countyGroup.scale.y = baseHeight * liftScale;
+                    countyGroup.scale.y = Math.max(0.02, baseHeight * liftScale);
 
                     const geom = feature.geometry;
                     if (geom.type === 'Polygon') {
@@ -687,8 +688,8 @@
                 document.getElementById('btn-play').textContent = 'Play 10s';
                 targetRotation = { x: 0.62, y: -0.22 };
                 targetZoom = document.body.classList.contains('ig-mode') ? 34.5 : 17.5;
-                liftScale = 1.15;
-                document.getElementById('lift-slider').value = liftScale;
+                liftScale = 0;
+                document.getElementById('lift-slider').value = '0';
                 updateLift();
             });
 
@@ -780,9 +781,33 @@
                 document.getElementById('tt-total').textContent = `${d.total.toLocaleString()} violent crimes (2025)`;
                 document.getElementById('tt-rate').textContent = `Rate: ${d.rate} per 100k residents`;
 
-                tooltip.style.left = `${clientX - rect.left}px`;
-                tooltip.style.top = `${clientY - rect.top}px`;
+                // Position tooltip cleanly off to the side so it doesn't cover the hovered bar
                 tooltip.style.display = 'block';
+                const relX = clientX - rect.left;
+                const relY = clientY - rect.top;
+                const ttW = tooltip.offsetWidth || 200;
+                const ttH = tooltip.offsetHeight || 72;
+                const offsetX = 28;
+                const offsetY = 24;
+
+                let leftPos = relX + offsetX;
+                let topPos = relY - ttH - offsetY;
+
+                // Flip horizontally if too close to the right edge
+                if (leftPos + ttW > rect.width - 12) {
+                    leftPos = relX - ttW - offsetX;
+                }
+                // Flip vertically below cursor if too close to the top edge
+                if (topPos < 12) {
+                    topPos = relY + offsetY;
+                }
+
+                // Final safety clamp inside the stage
+                leftPos = Math.max(12, Math.min(rect.width - ttW - 12, leftPos));
+                topPos = Math.max(12, Math.min(rect.height - ttH - 12, topPos));
+
+                tooltip.style.left = `${leftPos}px`;
+                tooltip.style.top = `${topPos}px`;
             } else {
                 if (hoveredMesh) {
                     if (hoveredMesh.material && hoveredMesh.material.emissive) {
