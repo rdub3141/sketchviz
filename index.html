@@ -140,12 +140,13 @@
         <section id="about" class="max-w-2xl mx-auto text-center py-8 border-t border-[#2b2927]/25">
             <h2 class="text-2xl small-caps mb-3">Colophon</h2>
             <p class="text-base italic opacity-80 leading-relaxed">
-Created by Rick White, each visualization combines a hand-drawn sketchbook aesthetic with classic EB Garamond typography. Drag to rotate any model, scroll to zoom in, and hover over mapped regions to inspect their data and values.            </p>
+                Each plate is a self-contained HTML sketchbook built with Three.js, procedural graphite cross-hatching, and classic EB Garamond typography. Drag to turn any model freely, scroll to approach, and hover over mapped regions to inspect their figures.
+            </p>
         </section>
     </main>
 
     <footer class="w-full max-w-6xl mx-auto px-6 py-6 text-center text-xs italic opacity-65">
-        The perfect blend of art and science. Enjoy. 
+        A Sketchbook Atlas • Hosted via GitHub Pages
     </footer>
 
     <!-- Modal: Full-Screen Interactive Plate Viewer -->
@@ -168,18 +169,11 @@ Created by Rick White, each visualization combines a hand-drawn sketchbook aesth
             {
                 plate: 'Plate I',
                 tag: 'Cartography • 2025',
-                tags: ['crime', 'usa', 'counties', 'violent crime', '3d map', '2025', 'per capita'],
+                tags: ['crime', 'usa', 'counties', 'violent crime', '3d map', '2025'],
                 title: 'United States Violent Crime by County',
+                desc: 'Extruded U.S. county prisms showing illustrative 2025 violent crime estimates with localized hover relief.',
                 src: 'us_violent_crime_sketch_2025.html',
                 img: 'usa_crime_2025.png'
-            },
-            {
-                plate: 'Plate 2',
-                tag: 'Cartography • 2025',
-                tags: ['crime', 'usa', 'counties', 'violent crime', '3d map', '2025', 'square miles'],
-                title: 'United States Violent Crime by County',
-                src: 'us_violent_crime_sketch_2025_square_mile.html',
-                img: 'crime2025squaremile.png'
             }
         ];
 
@@ -269,7 +263,7 @@ Created by Rick White, each visualization combines a hand-drawn sketchbook aesth
 
                 let previewContent;
                 if (p.img) {
-                    previewContent = `<img src="${p.img}" alt="${p.title}" class="w-full h-full object-cover">`;
+                    previewContent = `<img src="${p.img}" alt="${p.title}" class="w-full h-full object-cover" onerror="this.outerHTML='<iframe src=\\'${p.src}\\' loading=\\'lazy\\' tabindex=\\'-1\\' aria-hidden=\\'true\\' class=\\'live-thumb\\'></iframe>'">`;
                 } else if (p.svg) {
                     previewContent = `<div class="w-full h-full p-4 flex items-center justify-center">${p.svg}</div>`;
                 } else {
