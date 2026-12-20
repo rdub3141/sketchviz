@@ -123,10 +123,7 @@
             </p>
         </section>
 
-        <!-- Featured Most Recent Plate (Larger, Centered, Above Others) -->
-        <section id="featured-section" class="max-w-4xl mx-auto mb-10 hidden"></section>
-
-        <!-- Search Feature (Below Featured Plate) -->
+        <!-- Search Feature -->
         <section class="max-w-md mx-auto mb-10 flex items-center gap-2">
             <input id="gallery-search" type="text" placeholder="Search plates by title, tag, or description..."
                 class="w-full px-4 py-2 bg-[#fcfaf2] border-2 border-[#2b2927] rounded-lg italic text-base focus:outline-none shadow-[3px_3px_0px_rgba(43,41,39,0.12)]">
@@ -167,28 +164,16 @@
         // Optional: Add `img: 'my_screenshot.png'` if you prefer a fast static screenshot instead.
         const plates = [
             {
-                tags: ['crime', 'usa', 'counties', 'violent crime', '3d map', '2025'],
-                title: 'United States Violent Crime by County Per Square Mile',
-                src: 'us_violent_crime_sketch_2025_square_mile.html',
-                img: 'crime2025squaremile.png'
-            },
-            {
-                tags: ['mortality', '3d map', 'timeline', 'child mortality', 'global'],
-                title: 'Global Mortality Rates',
-                src: 'global_mortality_rates_sketch.html',
-                img: 'mortality.png'
-            },
-            {
-                tags: ['crime', 'usa', 'counties', 'violent crime', '3d map', '2025'],
-                title: 'United States Violent Crime by County Per Capita',
-                src: 'us_violent_crime_sketch_2025.html',
-                img: 'usa_crime_2025.png'
+                plate: 'Plate III',
+                tag: 'Cartography • Global',
+                tags: ['mortality', 'world', 'global', 'death rate', '3d map', 'cylinders'],
+                title: 'Global Mortality Rates by Country',
+                desc: 'Flat world outlines with rising graphite cylinders depicting illustrative crude death rates per 1,000 population.',
+                src: 'world_mortality_sketch.html'
             }
-            
         ];
 
         const galleryEl = document.getElementById('gallery');
-        const featuredEl = document.getElementById('featured-section');
         const searchInput = document.getElementById('gallery-search');
         const clearSearchBtn = document.getElementById('btn-clear-gallery-search');
 
@@ -211,7 +196,6 @@
         function renderGallery(query = '') {
             const q = query.trim().toLowerCase();
             galleryEl.innerHTML = '';
-            featuredEl.innerHTML = '';
 
             // Filter plates by title, tag, search tags, description, or filename
             const filtered = plates
@@ -225,7 +209,6 @@
                 });
 
             if (filtered.length === 0) {
-                featuredEl.classList.add('hidden');
                 const empty = document.createElement('div');
                 empty.className = 'col-span-full text-center py-14 border-2 border-dashed border-[#2b2927]/30 rounded-xl';
                 empty.innerHTML = `
@@ -236,35 +219,8 @@
                 return;
             }
 
-            // Most recent post (last item in the plates array) is featured above the others
-            const mostRecent = filtered[filtered.length - 1];
+            // Show all matching plates in the gallery grid (newest first)
             const remaining = filtered.slice().reverse();
-
-            // Build larger, centered Featured card with live looping Play 15s preview
-            const fp = mostRecent.p;
-            const sep = fp.src.includes('?') ? '&' : '?';
-            const featuredSrc = `${fp.src}${sep}autoplay=1`;
-            featuredEl.classList.remove('hidden');
-            featuredEl.innerHTML = `
-                <article class="plate-card p-6 md:p-7 flex flex-col cursor-pointer" onclick="openPlate(${mostRecent.idx})">
-                    <div class="flex items-baseline justify-between mb-3">
-                        <span class="text-xs italic opacity-75">Most Recent • ${fp.plate || `Plate ${mostRecent.idx + 1}`}</span>
-                        <span class="text-xs small-caps opacity-75">${fp.tag || ''}</span>
-                    </div>
-                    <div class="plate-frame h-72 sm:h-80 md:h-[26rem] mb-5">
-                        <iframe src="${featuredSrc}" loading="lazy" tabindex="-1" aria-hidden="true" class="w-full h-full border-0 pointer-events-none"></iframe>
-                    </div>
-                    <div class="text-center max-w-2xl mx-auto">
-                        <h2 class="text-3xl md:text-4xl small-caps mb-2">${fp.title}</h2>
-                        <p class="text-base italic opacity-85 leading-snug mb-3">${fp.desc || ''}</p>
-                        <div class="flex justify-center">${renderTags(fp.tags)}</div>
-                        <div class="flex items-center justify-center gap-4 pt-3 border-t border-[#2b2927]/20 text-sm">
-                            <span class="opacity-70 italic truncate max-w-[220px]">${fp.src}</span>
-                            <span class="font-semibold small-caps">Inspect →</span>
-                        </div>
-                    </div>
-                </article>
-            `;
 
             remaining.forEach(({ p, idx }) => {
                 const card = document.createElement('article');
